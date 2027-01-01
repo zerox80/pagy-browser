@@ -7,6 +7,9 @@ import("//testing/test.gni")
 action("filter_data") {
   script = "tools/compile_filters.py"
   inputs = [
+    "decoys/analytics.js",
+    "decoys/googletag.js",
+    "decoys/noop.js",
     "filters/extra_filters.txt",
     "filters/google_hosts.txt",
     "filters/pagy_filters.txt",
@@ -17,6 +20,8 @@ action("filter_data") {
     rebase_path("filters/pagy_filters.txt", root_build_dir),
     "--extra-filters",
     rebase_path("filters/extra_filters.txt", root_build_dir),
+    "--decoys",
+    rebase_path("decoys", root_build_dir),
     "--google-hosts",
     rebase_path("filters/google_hosts.txt", root_build_dir),
     "--output",
@@ -26,6 +31,8 @@ action("filter_data") {
 
 static_library("pagy_adblock") {
   sources = [
+    "decoy_job.cc",
+    "decoy_job.h",
     "filter_matcher.cc",
     "filter_matcher.h",
     "pattern_rule.h",
@@ -42,6 +49,7 @@ static_library("pagy_adblock") {
 
 test("pagy_adblock_unittests") {
   sources = [
+    "decoy_job_unittest.cc",
     "filter_matcher_unittest.cc",
     "request_filter_unittest.cc",
   ]

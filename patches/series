@@ -2,6 +2,7 @@
 001-adblock-network-filter.patch
 002-adblock-cname-uncloaking.patch
 003-adblock-site-setting.patch
+004-adblock-decoys.patch
 010-google-block-internal-requests.patch
 011-google-disable-background-services.patch
 012-google-privacy-defaults.patch

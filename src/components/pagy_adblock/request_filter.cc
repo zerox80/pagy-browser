@@ -89,6 +89,17 @@ bool IsAdRequest(const GURL& url, const url::Origin& top_frame_origin) {
                                 rcd::INCLUDE_PRIVATE_REGISTRIES);
 }
 
+std::optional<std::string_view> FindDecoy(const GURL& url) {
+  const std::string spec = base::ToLowerASCII(url.possibly_invalid_spec());
+  const size_t host_begin = url.parsed_for_possibly_invalid_spec().host.begin;
+  for (const DecoyRule& rule : data::kDecoyRules) {
+    if (PatternMatches(rule.match, spec, host_begin, url.host().size())) {
+      return rule.script;
+    }
+  }
+  return std::nullopt;
+}
+
 bool HasAdAlias(const base::flat_set<std::string>& dns_aliases,
                 const url::Origin& top_frame_origin) {
   return std::ranges::any_of(dns_aliases, [&](const std::string& alias) {

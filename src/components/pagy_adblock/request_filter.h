@@ -34,6 +34,10 @@ bool IsGoogleHost(std::string_view host);
 // opening the website of an ad company still works.
 bool IsAdRequest(const GURL& url, const url::Origin& top_frame_origin);
 
+// The harmless script that stands in for the ad script at `url`, if there is one.
+// Only makes sense if IsAdRequest() returned true.
+std::optional<std::string_view> FindDecoy(const GURL& url);
+
 // Same check for the DNS names a host turned out to be an alias of. Catches
 // trackers hiding behind a CNAME such as metrics.shop.example.
 bool HasAdAlias(const base::flat_set<std::string>& dns_aliases,

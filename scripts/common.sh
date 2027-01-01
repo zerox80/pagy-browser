@@ -179,6 +179,7 @@ compile_filters() {
   python3 "$ROOT_DIR/src/$COMPONENT_PATH/tools/compile_filters.py" \
     --filters "${1:-$ROOT_DIR/filter_lists/pagy_filters.txt}" \
     --extra-filters "$ROOT_DIR/filter_lists/extra_filters.txt" \
+    --decoys "$ROOT_DIR/src/$COMPONENT_PATH/decoys" \
     --google-hosts "$ROOT_DIR/filter_lists/google_hosts.txt" --verbose
 }
 

@@ -24,6 +24,12 @@ struct PatternRule {
   bool is_exception;  // rule started with "@@"
 };
 
+// What a blocked request gets instead of an error, "$redirect=" in the list.
+struct DecoyRule {
+  PatternRule match;
+  std::string_view script;
+};
+
 }  // namespace pagy_adblock
 
 #endif  // COMPONENTS_PAGY_ADBLOCK_PATTERN_RULE_H_

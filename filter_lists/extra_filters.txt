@@ -12,6 +12,7 @@
 ! in their HTML, hidden as Base64. If ads come back, look for new ones there.
 ! u.gg:
 ||positivebucket.info^
+||oceanflower.info^
 ||metalclover.com^
 ||balancedmanta.com^
 ||bubblysnow.com^
@@ -35,3 +36,29 @@
 ||content-settings.com^
 ||site-config.com^
 ||frfigures.com^
+!
+! --- Admiral -----------------------------------------------------------------
+! Its "we detected an ad blocker" window, on news.com.au. The site switches
+! between these domains, they have no website of their own.
+||flauntsocial.com^
+||fromscratchmag.com^
+||rubymoonwinery.com^
+||merequartz.com^
+!
+! --- Decoys ------------------------------------------------------------------
+! Some sites look if their ad scripts have loaded and complain if not. With
+! "$redirect=" the request is still blocked, but the site gets a harmless script
+! from src/components/pagy_adblock/decoys instead of an error.
+! Raptive, on leagueofgraphs.com and many others. abd.js is their check for ad
+! blockers, without an answer it starts Ad-Shield.
+||ads.adthrive.com/abd/abd.js$redirect=noop.js
+||ads.adthrive.com/sites/*/ads.min.js$redirect=googletag.js
+! The ads from Google.
+||securepubads.g.doubleclick.net/tag/js/gpt.js$redirect=googletag.js
+||www.googletagservices.com/tag/js/gpt.js$redirect=googletag.js
+||pagead2.googlesyndication.com/tag/js/gpt.js$redirect=googletag.js
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$redirect=googletag.js
+! Statistics from Google. Some links only work after this has answered.
+||www.googletagmanager.com/gtag/js$redirect=analytics.js
+||www.googletagmanager.com/gtm.js$redirect=analytics.js
+||www.google-analytics.com/analytics.js$redirect=analytics.js

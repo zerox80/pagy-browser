@@ -148,6 +148,9 @@ You can turn it off per site with the icon left of the address under "Intrusive 
 You can add your own rules in `filter_lists/extra_filters.txt`, updates of the pagy-blocker list do not touch that file.
 There are already some for ads that get around normal blockers, for example on u.gg and leagueofgraphs.com.
 
+Some sites put a window over the page if their ad scripts do not load.
+With `$redirect=` a blocked script is answered with a harmless one from `src/components/pagy_adblock/decoys`, still without any connection to the ad server.
+
 It supports domain rules (`||domain^`), URL patterns with `*`, `^` and `|`, and exceptions with `@@`.
 Cosmetic filters, regular expressions and options like `$script` are skipped with a message when building.
 
