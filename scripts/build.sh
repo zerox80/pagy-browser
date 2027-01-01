@@ -3,7 +3,8 @@
 #
 #   scripts/build.sh              release build, slow to compile, fast to use
 #   scripts/build.sh fast         without LTO and PGO, compiles a lot quicker
-#   scripts/build.sh fast --install  also install the result, with a menu entry
+#   scripts/build.sh fast --install  also install the result, with a menu entry,
+#                                 without this it asks at the end
 #   scripts/build.sh fast --github   also publish the result as a GitHub release
 #   PAGY_JOBS=8 scripts/build.sh  limit the number of parallel jobs
 github="" install=""
@@ -31,9 +32,16 @@ generate_build_files
 log "Compiling, this takes hours the first time"
 compile chrome chrome_sandbox
 log "Done. Start it with: scripts/run.sh $PROFILE"
-if [[ -n "$github" ]]; then
-  "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes  # packs it, too
-elif [[ -n "$install" ]]; then
-  "$ROOT_DIR/scripts/package.sh" "$PROFILE"
+[[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes
+
+if [[ -z "$install" && -t 0 ]]; then
+  # Keys pressed while compiling are not an answer.
+  while read -r -t 0.1; do :; done
+  read -r -p "Install Pagy Browser now, with a menu entry? [Y/n] " answer || answer=n
+  [[ "$answer" == [nN]* ]] || install=--install
 fi
-[[ -z "$install" ]] || "$ROOT_DIR/scripts/install.sh"
+if [[ -n "$install" ]]; then
+  # release.sh has already packed it.
+  [[ -n "$github" ]] || "$ROOT_DIR/scripts/package.sh" "$PROFILE"
+  "$ROOT_DIR/scripts/install.sh"
+fi

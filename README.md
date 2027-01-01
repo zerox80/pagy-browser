@@ -35,6 +35,7 @@ scripts/all.sh --install
 ```
 
 This needs no root, everything goes to `~/.local`.
+If you forget `--install`, the script asks at the end if it should install the browser.
 
 To update to the next Chromium version just run the same command again.
 
