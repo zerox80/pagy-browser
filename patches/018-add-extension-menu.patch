@@ -4,15 +4,51 @@ The menu entry under "Extensions" used to open the Chrome Web Store, which canno
 install anything here.
 Like chrome://extensions, the page always opens in a normal window.
 
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+index 05cc88e..8953a38 100644
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -36,6 +36,12 @@
+   text-align: center;
+ }
+ 
++#no-items a {
++  display: block;
++  margin: 0 auto 16px;
++  width: fit-content;
++}
++
+ @media (prefers-color-scheme: dark) {
+   .empty-list-message {
+     color: var(--cr-secondary-text-color);
+diff --git a/chrome/browser/resources/extensions/item_list.html.ts b/chrome/browser/resources/extensions/item_list.html.ts
+index 054f137..03fdc71 100644
+--- a/chrome/browser/resources/extensions/item_list.html.ts
++++ b/chrome/browser/resources/extensions/item_list.html.ts
+@@ -35,7 +35,12 @@ export function getHtml(this: ExtensionsItemListElement) {
+     <div id="no-items" class="empty-list-message"
+         ?hidden="${!this.shouldShowEmptyItemsMessage_()}">
+       <span @click="${this.onNoExtensionsClick_}">
+-        $i18nRaw{noExtensionsOrApps}
++        <a href="chrome://add-extension/" target="_blank">
++          $i18n{addExtension}
++        </a>
++        <a href="https://chromewebstore.google.com/" target="_blank">
++          Chrome Web Store
++        </a>
+       </span>
+     </div>
+     <div id="no-search-results" class="empty-list-message"
 diff --git a/chrome/browser/resources/extensions/sidebar.html.ts b/chrome/browser/resources/extensions/sidebar.html.ts
-index 095bbc0..a36bf04 100644
+index 095bbc0..5b81eec 100644
 --- a/chrome/browser/resources/extensions/sidebar.html.ts
 +++ b/chrome/browser/resources/extensions/sidebar.html.ts
-@@ -45,6 +45,11 @@ export function getHtml(this: ExtensionsSidebarElement) {
+@@ -45,6 +45,12 @@ export function getHtml(this: ExtensionsSidebarElement) {
      <cr-ripple></cr-ripple>
    </a>
  </cr-menu-selector>
-+<a class="cr-nav-menu-item" id="addExtension" href="chrome://add-extension/">
++<a class="cr-nav-menu-item" id="addExtension" href="chrome://add-extension/"
++    target="_blank">
 +  <cr-icon icon="cr:add"></cr-icon>
 +  $i18n{addExtension}
 +  <cr-ripple></cr-ripple>
@@ -160,18 +196,10 @@ index e10ccc0..0a59172 100644
        "//components/prefs",
        "//components/strings",
 diff --git a/chrome/browser/ui/webui/extensions/extensions_ui.cc b/chrome/browser/ui/webui/extensions/extensions_ui.cc
-index 94c66bc..22f1228 100644
+index 94c66bc..7ffe759 100644
 --- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
 +++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
-@@ -12,6 +12,7 @@
- #include "base/command_line.h"
- #include "base/functional/bind.h"
- #include "base/metrics/field_trial_params.h"
-+#include "base/strings/strcat.h"
- #include "base/strings/string_util.h"
- #include "base/strings/utf_string_conversions.h"
- #include "base/time/time.h"
-@@ -39,6 +40,7 @@
+@@ -39,6 +39,7 @@
  #include "chrome/grit/generated_resources.h"
  #include "components/favicon_base/favicon_url_parser.h"
  #include "components/google/core/common/google_util.h"
@@ -179,23 +207,11 @@ index 94c66bc..22f1228 100644
  #include "components/pref_registry/pref_registry_syncable.h"
  #include "components/prefs/pref_service.h"
  #include "components/strings/grit/components_strings.h"
-@@ -124,7 +126,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
-       {"clearSearch", IDS_CLEAR_SEARCH},
-       {"sidebarExtensions", IDS_EXTENSIONS_SIDEBAR_EXTENSIONS},
-       {"appsTitle", IDS_EXTENSIONS_APPS_TITLE},
--      {"noExtensionsOrApps", IDS_EXTENSIONS_NO_INSTALLED_ITEMS},
-       {"noDescription", IDS_EXTENSIONS_NO_DESCRIPTION},
-       {"viewInStore", IDS_EXTENSIONS_ITEM_CHROME_WEB_STORE},
-       {"extensionWebsite", IDS_EXTENSIONS_ITEM_EXTENSION_WEBSITE},
-@@ -463,6 +464,11 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
+@@ -463,6 +464,7 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
                               .spec()));
    source->AddString("enhancedSafeBrowsingWarningHelpUrl",
                      chrome::kCwsEnhancedSafeBrowsingLearnMoreURL);
 +  source->AddString("addExtension", pagy_extensions::kInstallPageTitle);
-+  source->AddString("noExtensionsOrApps",
-+                    base::StrCat({u"<a href=\"chrome://add-extension/\">",
-+                                  pagy_extensions::kInstallPageTitle,
-+                                  u"</a>"}));
    source->AddString(
        "getMoreExtensionsUrl",
        base::ASCIIToUTF16(

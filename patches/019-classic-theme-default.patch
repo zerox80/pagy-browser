@@ -1,0 +1,19 @@
+Uses the classic theme by default instead of the one from GTK or Qt.
+
+Chromium hides the switch for light and dark mode while the GTK or Qt theme is
+on, and on GNOME that was the default.
+Both can still be turned on in the settings under "Appearance".
+
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+index 8f563d1..567a560 100644
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -313,7 +313,7 @@ void ThemeService::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+ #if BUILDFLAG(IS_LINUX)
+   registry->RegisterIntegerPref(prefs::kSystemTheme,
+-                                static_cast<int>(ui::GetDefaultSystemTheme()));
++                                static_cast<int>(ui::SystemTheme::kDefault));
+ #endif
+   registry->RegisterFilePathPref(prefs::kCurrentThemePackFilename,
+                                  base::FilePath());
