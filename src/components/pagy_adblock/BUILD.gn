@@ -7,6 +7,7 @@ import("//testing/test.gni")
 action("filter_data") {
   script = "tools/compile_filters.py"
   inputs = [
+    "filters/extra_filters.txt",
     "filters/google_hosts.txt",
     "filters/pagy_filters.txt",
   ]
@@ -14,6 +15,8 @@ action("filter_data") {
   args = [
     "--filters",
     rebase_path("filters/pagy_filters.txt", root_build_dir),
+    "--extra-filters",
+    rebase_path("filters/extra_filters.txt", root_build_dir),
     "--google-hosts",
     rebase_path("filters/google_hosts.txt", root_build_dir),
     "--output",

@@ -41,6 +41,21 @@ TEST(PagyRequestFilterTest, BlocksThirdPartyAds) {
   EXPECT_FALSE(IsAdRequest(GURL("data:text/plain,doubleclick.net"), news));
 }
 
+TEST(PagyRequestFilterTest, UsesTheExtraList) {
+  const url::Origin site = Site("https://u.gg");
+  EXPECT_TRUE(IsAdRequest(GURL("https://2.stg.html-load.cc/session/a"), site));
+  EXPECT_TRUE(IsAdRequest(GURL("https://a.pub.network/u-gg/prebid.js"), site));
+  // Only one folder of these servers, a lot of sites need the rest.
+  EXPECT_TRUE(IsAdRequest(
+      GURL("https://cdn.jsdelivr.net/gh/ad-shield/e/index.js"), site));
+  EXPECT_TRUE(IsAdRequest(
+      GURL("https://rawcdn.githack.com/ad-shield/e/refs/heads/main/index.js"),
+      site));
+  EXPECT_FALSE(IsAdRequest(
+      GURL("https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css"),
+      site));
+}
+
 TEST(PagyRequestFilterTest, LeavesFirstPartyAlone) {
   EXPECT_FALSE(IsAdRequest(GURL("https://static.hotjar.com/a.js"),
                            Site("https://www.hotjar.com")));

@@ -1,0 +1,37 @@
+! My own additions to pagy_filters.txt. Edit this file freely,
+! scripts/update-filters.sh does not touch it.
+! The rules become part of the browser with the next scripts/build.sh.
+!
+! --- Ad-Shield ---------------------------------------------------------------
+! Brings the ads back if a site notices an ad blocker. It loads them through its
+! own servers, so the normal rules do not see them.
+! Seen on leagueofgraphs.com and u.gg.
+||html-load.cc^
+||html-load.com^
+! If those are blocked it moves on to the next domain. The sites carry the list
+! in their HTML, hidden as Base64. If ads come back, look for new ones there.
+! u.gg:
+||positivebucket.info^
+||metalclover.com^
+||balancedmanta.com^
+||bubblysnow.com^
+! leagueofgraphs.com:
+||possumcloud.pro^
+||finebagel.com^
+||gloriousfarm.com^
+||astermountain.com^
+||breezyrabbit.com^
+! Copies of the same script on public servers. Only this folder, other sites need
+! the rest of them.
+||cdn.jsdelivr.net/gh/ad-shield/
+||githack.com/ad-shield/
+!
+! --- Freestar ----------------------------------------------------------------
+! The normal ads of u.gg, they show up as soon as Ad-Shield is gone.
+||pub.network^
+! Settings for the "please turn off your ad blocker" window of Freestar. Without
+! them it does not open.
+||config-factory.com^
+||content-settings.com^
+||site-config.com^
+||frfigures.com^

@@ -162,6 +162,7 @@ def generate(filters, google_hosts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--filters", required=True)
+    parser.add_argument("--extra-filters", help="second list, may be empty")
     parser.add_argument("--google-hosts", required=True)
     parser.add_argument("--output", help="header to write, omit to only check")
     parser.add_argument("--verbose", action="store_true")
@@ -179,6 +180,9 @@ def main():
         sys.exit(f"{args.filters}: no usable domain rules found")
     if not google_hosts:
         sys.exit(f"{args.google_hosts}: list is empty")
+    if args.extra_filters:
+        with open(args.extra_filters, encoding="utf-8") as f:
+            filters.parse(f.read())
 
     if args.verbose:
         for number, line, reason in filters.skipped:

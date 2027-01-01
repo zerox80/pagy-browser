@@ -100,7 +100,7 @@ Every script explains itself with `--help`.
 | `run.sh` | Starts the browser you built |
 | `check-google.sh` | Starts the browser with an empty profile and shows if anything goes to Google |
 | `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
-| `update-filters.sh` | Gets the current filter list from pagy-blocker |
+| `update-filters.sh` | Gets the current filter list from pagy-blocker, your own rules stay |
 | `package.sh` | Packs the finished browser as `.deb`, `.rpm` and `tar.xz` |
 | `install.sh` | Installs the package for your user, with a menu entry, same as `--install` |
 | `release.sh` | Packs the finished browser and uploads it as a GitHub release |
@@ -142,6 +142,9 @@ WebTransport and preconnects take another way, so they have their own check.
 - **Same rules as Pagy Blocker:** Only third-party requests count, so you can still open the website of an ad company.
 
 You can turn it off per site with the icon left of the address under "Intrusive ads", or everywhere at `chrome://settings/content/ads`.
+
+You can add your own rules in `filter_lists/extra_filters.txt`, updates of the pagy-blocker list do not touch that file.
+There are already some for ads that get around normal blockers, for example on u.gg and leagueofgraphs.com.
 
 It supports domain rules (`||domain^`), URL patterns with `*`, `^` and `|`, and exceptions with `@@`.
 Cosmetic filters, regular expressions and options like `$script` are skipped with a message when building.
