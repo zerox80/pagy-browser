@@ -14,7 +14,7 @@ for arg in "$@"; do
     --only-tar) only_tar=1 ;;
     --build=*) build="${arg#*=}" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
-    *) export PAGY_PROFILE="$arg" ;;
+    *) export MAVI_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -33,7 +33,7 @@ version="$("$OUT_DIR/chrome" --version --user-data-dir="$tmp/profile" 2>/dev/nul
 [[ "$version" == "$(source_version)" ]] ||
   die "The browser is version $version, but the source is already $(source_version).
        Run scripts/build.sh $PROFILE first."
-name="pagy-browser-$version-linux-$(uname -m)"
+name="mavi-browser-pc-$version-linux-$(uname -m)"
 mkdir "$tmp/$name"
 
 # gn knows which files the browser needs at runtime, but also lists thousands
@@ -65,14 +65,14 @@ log "Done: $(du -h "$archive" | cut -f1)"
 log "Packing the .deb and the .rpm"
 root="$tmp/root"
 mkdir -p "$root/opt" "$root/usr/bin" "$root/usr/share/applications"
-mv "$tmp/$name" "$root/opt/pagy-browser"
-launcher_script /opt/pagy-browser > "$root/usr/bin/pagy-browser"
-desktop_entry /usr/bin/pagy-browser > "$root/usr/share/applications/pagy-browser.desktop"
+mv "$tmp/$name" "$root/opt/mavi-browser-pc"
+launcher_script /opt/mavi-browser-pc > "$root/usr/bin/mavi-browser-pc"
+desktop_entry /usr/bin/mavi-browser-pc > "$root/usr/share/applications/mavi-browser-pc.desktop"
 install_icons "$root/usr/share"
 chmod -R u=rwX,go=rX "$root"
-chmod 755 "$root/usr/bin/pagy-browser"
+chmod 755 "$root/usr/bin/mavi-browser-pc"
 # The sandbox needs this where the system does not allow user namespaces.
-chmod 4755 "$root/opt/pagy-browser/chrome-sandbox"
+chmod 4755 "$root/opt/mavi-browser-pc/chrome-sandbox"
 python3 "$ROOT_DIR/scripts/linux_packages.py" "$root" \
   --version "$version" --build "$build" --output "$tmp" > "$tmp/packages"
 while read -r package; do

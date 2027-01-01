@@ -23,7 +23,7 @@ index c1c0e2e..8db90b1 100644
    // always kProtoUnknown.
    NextProto negotiated_protocol = NextProto::kProtoUnknown;
 +
-+  // Pagy Browser: the names the host resolved through, including CNAMEs. Empty
++  // mavi-browser: the names the host resolved through, including CNAMEs. Empty
 +  // for cached and proxied responses.
 +  base::flat_set<std::string> dns_aliases;
  };
@@ -60,7 +60,7 @@ index 67bfc5a..756e72f 100644
 +++ b/services/network/network_service_network_delegate.cc
 @@ -54,13 +54,22 @@ base::optional_ref<const network::PermissionsPolicy> GetPermissionsPolicy(
  
- // Pagy Browser: returns true if the ad filter rejects `request`. `url` is where
+ // mavi-browser: returns true if the ad filter rejects `request`. `url` is where
  // it is about to go, which differs from request.url() for some redirects.
 +// Otherwise `loader` is told to check the DNS aliases once it is connected.
  bool IsBlockedAd(const net::URLRequest& request,
@@ -111,7 +111,7 @@ index 4f82657..2aa349a 100644
                             net::CompletionOnceCallback callback) {
    DCHECK_EQ(url_request, url_request_.get());
  
-+  // Pagy Browser: nothing has been sent yet, so this is still early enough.
++  // mavi-browser: nothing has been sent yet, so this is still early enough.
 +  if (adblock_top_frame_origin_ &&
 +      pagy_adblock::HasAdAlias(info.dns_aliases, *adblock_top_frame_origin_)) {
 +    return net::ERR_BLOCKED_BY_CLIENT;
@@ -136,7 +136,7 @@ index dfe089d..449d1f2 100644
    void SetPriority(net::RequestPriority priority,
                     int32_t intra_priority_value) override;
  
-+  // Pagy Browser: makes OnConnected() look for trackers among the DNS aliases.
++  // mavi-browser: makes OnConnected() look for trackers among the DNS aliases.
 +  void set_adblock_top_frame_origin(std::optional<url::Origin> origin) {
 +    adblock_top_frame_origin_ = std::move(origin);
 +  }
@@ -148,7 +148,7 @@ index dfe089d..449d1f2 100644
  
    bool accept_ch_frame_received_ = false;
  
-+  // Pagy Browser: set while the ad filter is on for the site of this request.
++  // mavi-browser: set while the ad filter is on for the site of this request.
 +  std::optional<url::Origin> adblock_top_frame_origin_;
 +
    // Stores cookies passed from the browser process to later add them to the

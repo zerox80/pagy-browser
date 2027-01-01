@@ -12,14 +12,14 @@ index 2a95c14..dc5b034 100644
    crash_reporter::InitializeCrashKeys();
  
 +#if !defined(BUILDING_CHROME_RENDERER)
-+  // Pagy Browser: these exist as switches, here they are always on.
-+  if (base::CommandLine* pagy_command_line =
++  // mavi-browser: these exist as switches, here they are always on.
++  if (base::CommandLine* mavi_command_line =
 +          base::CommandLine::ForCurrentProcess();
-+      !pagy_command_line->HasSwitch(switches::kProcessType)) {
++      !mavi_command_line->HasSwitch(switches::kProcessType)) {
 +    for (const char* name : {switches::kDisableBackgroundNetworking,
 +                             switches::kDisableComponentUpdate,
 +                             switches::kDisableDomainReliability}) {
-+      pagy_command_line->AppendSwitch(name);
++      mavi_command_line->AppendSwitch(name);
 +    }
 +  }
 +#endif  // !defined(BUILDING_CHROME_RENDERER)
@@ -49,7 +49,7 @@ index 94d977b..c5892af 100644
        infobars::ContentInfoBarManager::FromWebContents(web_contents);
  
 -  if (!google_apis::HasAPIKeyConfigured()) {
-+  // Pagy Browser: there are no Google API keys on purpose, so do not complain.
++  // mavi-browser: there are no Google API keys on purpose, so do not complain.
 +  constexpr bool kWarnAboutMissingApiKeys = false;
 +  if (kWarnAboutMissingApiKeys && !google_apis::HasAPIKeyConfigured()) {
      if (infobars::IsInfoBarMigrated(
@@ -64,7 +64,7 @@ index 6acf5c6..9a95035 100644
  // "upload" resources.
  // i.e., https://other.autofill.server:port/tbproxy/af/
 -BASE_FEATURE(kAutofillServerCommunication, base::FEATURE_ENABLED_BY_DEFAULT);
-+// Pagy Browser: off, it sends the structure of forms to Google.
++// mavi-browser: off, it sends the structure of forms to Google.
 +BASE_FEATURE(kAutofillServerCommunication, base::FEATURE_DISABLED_BY_DEFAULT);
  
  // When set to a non-zero value, the value is attached as an experiment ID to
@@ -78,7 +78,7 @@ index f3db3a0..8722eef 100644
  BASE_FEATURE(kNetworkTimeServiceQuerying, base::FEATURE_DISABLED_BY_DEFAULT);
  #else
 -BASE_FEATURE(kNetworkTimeServiceQuerying, base::FEATURE_ENABLED_BY_DEFAULT);
-+// Pagy Browser: off, the queries go to clients2.google.com.
++// mavi-browser: off, the queries go to clients2.google.com.
 +BASE_FEATURE(kNetworkTimeServiceQuerying, base::FEATURE_DISABLED_BY_DEFAULT);
  #endif
  

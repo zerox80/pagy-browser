@@ -8,13 +8,13 @@
 #   scripts/release.sh [release|fast] --yes      does not ask
 #   scripts/release.sh --setup                   only picks the repository
 #
-# --github=name/repository or PAGY_REPO pick the repository, otherwise it is the
+# --github=name/repository or MAVI_REPO pick the repository, otherwise it is the
 # one of this folder. If there is none the script asks and remembers the answer.
 # A no is remembered too, then nothing is uploaded until you use --reset or
 # --github=name/repository. --reset forgets all saved answers first and works with
 # everything above, the build stays.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
-dry_run=0 yes=0 setup=0 reset=0 named=0 wanted="${PAGY_REPO:-}"
+dry_run=0 yes=0 setup=0 reset=0 named=0 wanted="${MAVI_REPO:-}"
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
@@ -24,7 +24,7 @@ for arg in "$@"; do
     --github) ;;
     --github=*) wanted="${arg#*=}" named=1 ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
-    *) export PAGY_PROFILE="$arg" ;;
+    *) export MAVI_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -115,17 +115,17 @@ while grep -qxF -- "$tag" <<<"$tags"; do
   count=$((count + 1))
   tag="v$version-$count"
 done
-title="Pagy Browser ${tag#v}"
+title="mavi-browser ${tag#v}"
 
 "$ROOT_DIR/scripts/package.sh" "$PROFILE" --build="$count"
-archive="$WORK_DIR/pagy-browser-$version-linux-$(uname -m).tar.xz"
-deb="$(ls "$WORK_DIR/pagy-browser_$version-${count}_"*.deb)"
-rpm="$(ls "$WORK_DIR/pagy-browser-$version-$count."*.rpm)"
+archive="$WORK_DIR/mavi-browser-pc-$version-linux-$(uname -m).tar.xz"
+deb="$(ls "$WORK_DIR/mavi-browser-pc_$version-${count}_"*.deb)"
+rpm="$(ls "$WORK_DIR/mavi-browser-pc-$version-$count."*.rpm)"
 
 notes="$(mktemp)"
 trap 'rm -f "${notes:?}"' EXIT
 {
-  echo "Pagy Browser for Linux ($(uname -m)), built from Chromium $version."
+  echo "mavi-browser for Linux ($(uname -m)), built from Chromium $version."
   echo "Ads and trackers are blocked inside the browser, no extension needed."
   echo "I turned off the background services from Google."
   [[ "$PROFILE" != fast ]] ||

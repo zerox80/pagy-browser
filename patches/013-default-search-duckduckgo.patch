@@ -19,7 +19,7 @@ index 0cfff42..f2b66fc 100644
  }
  
  std::unique_ptr<TemplateURLData> Resolver::GetFallbackSearch() const {
-+  // Pagy Browser: Chromium would pick Google here.
++  // mavi-browser: Chromium would pick Google here.
 +  if (std::unique_ptr<TemplateURLData> engine =
 +          GetEngineFromFullList(duckduckgo.id)) {
 +    return engine;

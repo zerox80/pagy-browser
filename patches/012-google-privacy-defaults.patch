@@ -42,7 +42,7 @@ index 8986f4d..9e2b997 100644
    BrowserContextDependencyManager::GetInstance()
        ->RegisterProfilePrefsForServices(pref_registry);
 +
-+  // Pagy Browser: everything is registered now, change the defaults of the
++  // mavi-browser: everything is registered now, change the defaults of the
 +  // features that would talk to Google.
 +  for (const char* pref_name : {
 +           prefs::kSafeBrowsingEnabled,

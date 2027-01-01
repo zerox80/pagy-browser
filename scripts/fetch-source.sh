@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need git curl python3 xz
 
-version="${1:-${PAGY_VERSION:-}}"
+version="${1:-${MAVI_VERSION:-}}"
 [[ -n "$version" ]] || version="$("$ROOT_DIR/scripts/latest-version.sh")"
 [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "'$version' is not a Chromium version."
 log "Chromium $version"

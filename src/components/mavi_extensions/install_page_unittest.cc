@@ -1,7 +1,7 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#include "components/pagy_extensions/install_page.h"
+#include "components/mavi_extensions/install_page.h"
 
 #include <optional>
 
@@ -10,16 +10,16 @@
 #include "url/origin.h"
 #include "url/url_util.h"
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 namespace {
 
 constexpr char kCrxUrl[] =
     "https://clients2.google.com/service/update2/crx?response=redirect";
 
-class PagyInstallPageTest : public testing::Test {
+class MaviInstallPageTest : public testing::Test {
  public:
-  PagyInstallPageTest() {
+  MaviInstallPageTest() {
     url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
   }
 
@@ -31,11 +31,11 @@ url::Origin OriginOf(const char* url) {
   return url::Origin::Create(GURL(url));
 }
 
-TEST_F(PagyInstallPageTest, AcceptsOwnPage) {
+TEST_F(MaviInstallPageTest, AcceptsOwnPage) {
   EXPECT_TRUE(IsInstallPageDownload(OriginOf(kInstallPageUrl), GURL(kCrxUrl)));
 }
 
-TEST_F(PagyInstallPageTest, RejectsOtherInitiators) {
+TEST_F(MaviInstallPageTest, RejectsOtherInitiators) {
   EXPECT_FALSE(IsInstallPageDownload(std::nullopt, GURL(kCrxUrl)));
   for (const char* url :
        {"https://evil.test/", "https://chromewebstore.google.com/",
@@ -46,7 +46,7 @@ TEST_F(PagyInstallPageTest, RejectsOtherInitiators) {
       OriginOf(kInstallPageUrl).DeriveNewOpaqueOrigin(), GURL(kCrxUrl)));
 }
 
-TEST_F(PagyInstallPageTest, RejectsOtherSources) {
+TEST_F(MaviInstallPageTest, RejectsOtherSources) {
   for (const char* url :
        {"http://clients2.google.com/service/update2/crx",
         "https://clients2.google.com/service/update2/crx/evil",
@@ -59,4 +59,4 @@ TEST_F(PagyInstallPageTest, RejectsOtherSources) {
 
 }  // namespace
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions

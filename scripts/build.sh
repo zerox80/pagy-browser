@@ -11,7 +11,7 @@
 #   --github=name/repository  the same, but in this repository
 #   --reset                   forget all saved answers first, the build stays
 #
-# PAGY_JOBS=8 scripts/build.sh limits the number of parallel jobs.
+# MAVI_JOBS=8 scripts/build.sh limits the number of parallel jobs.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset=""
 for arg in "$@"; do
@@ -20,7 +20,7 @@ for arg in "$@"; do
     --github | --github=*) github="$arg" ;;
     --reset) reset="$arg" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
-    *) export PAGY_PROFILE="$arg" ;;
+    *) export MAVI_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -35,7 +35,7 @@ use_depot_tools
 
 ram_gb=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) / 1024 / 1024 ))
 if [[ $ram_gb -lt 15 ]]; then
-  warn "Only $ram_gb GB of memory. Set PAGY_JOBS=2 or lower if the build gets killed."
+  warn "Only $ram_gb GB of memory. Set MAVI_JOBS=2 or lower if the build gets killed."
 fi
 
 "$ROOT_DIR/scripts/apply-patches.sh"
@@ -49,7 +49,7 @@ if [[ -z "$install" && -t 0 ]]; then
   ignore_typed_keys
   if said_no "$INSTALL_ANSWER"; then
     log "Not installed, you said no before. Use --install or --reset to change that."
-  elif read -r -p "Install Pagy Browser now, with a menu entry? [Y/n] " answer; then
+  elif read -r -p "Install mavi-browser now, with a menu entry? [Y/n] " answer; then
     if [[ "$answer" == [nN]* ]]; then
       save_answer "$INSTALL_ANSWER" no
       log "Not installed, also next time. Use --install or --reset to change that."

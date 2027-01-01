@@ -1,10 +1,10 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#ifndef COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_
-#define COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_
+#ifndef COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_
+#define COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 inline constexpr char kPageHtml[] = R"HTML(<!doctype html>
 <html lang="en">
@@ -128,6 +128,6 @@ updates.addEventListener('change', () => {
 });
 )JS";
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions
 
-#endif  // COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_
+#endif  // COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_RESOURCES_H_

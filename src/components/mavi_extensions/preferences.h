@@ -1,8 +1,8 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#ifndef COMPONENTS_PAGY_EXTENSIONS_PREFERENCES_H_
-#define COMPONENTS_PAGY_EXTENSIONS_PREFERENCES_H_
+#ifndef COMPONENTS_MAVI_EXTENSIONS_PREFERENCES_H_
+#define COMPONENTS_MAVI_EXTENSIONS_PREFERENCES_H_
 
 class PrefService;
 
@@ -14,10 +14,11 @@ namespace user_prefs {
 class PrefRegistrySyncable;
 }
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 // Whether the browser may ask Google for new versions of the extensions on its
 // own. Off unless the user switches it on at chrome://add-extension.
+// Starts with the old name of the browser, so nobody loses the setting.
 inline constexpr char kUpdateExtensions[] = "pagy.update_extensions";
 
 // Has to run after all other preferences are registered, because it also
@@ -31,6 +32,6 @@ bool AreUpdatesEnabled(const PrefService& prefs);
 // `prefs` has to outlive `model`.
 void AddDefaultBookmark(bookmarks::BookmarkModel& model, PrefService& prefs);
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions
 
-#endif  // COMPONENTS_PAGY_EXTENSIONS_PREFERENCES_H_
+#endif  // COMPONENTS_MAVI_EXTENSIONS_PREFERENCES_H_

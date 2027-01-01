@@ -1,9 +1,9 @@
-# Copyright 2026 The Pagy Browser Authors
+# Copyright 2026 The mavi-browser Authors
 # Use of this source code is governed by the MIT license in the LICENSE file.
 
 import("//testing/test.gni")
 
-static_library("pagy_extensions") {
+static_library("mavi_extensions") {
   sources = [
     "install_page.cc",
     "install_page.h",
@@ -26,13 +26,13 @@ static_library("pagy_extensions") {
   ]
 }
 
-test("pagy_extensions_unittests") {
+test("mavi_extensions_unittests") {
   sources = [
     "install_page_unittest.cc",
     "preferences_unittest.cc",
   ]
   deps = [
-    ":pagy_extensions",
+    ":mavi_extensions",
     "//base",
     "//base/test:test_support",
     "//components/bookmarks/browser",

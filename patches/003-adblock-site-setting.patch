@@ -32,7 +32,7 @@ index 929a3b2..734981b 100644
      }
  
 -    return delegate_->IsSubresourceFilterActivated(site_url_);
-+    // Pagy Browser: the filter works on every website, so always show it.
++    // mavi-browser: the filter works on every website, so always show it.
 +    return site_url_.SchemeIsHTTPOrHTTPS();
    }
  

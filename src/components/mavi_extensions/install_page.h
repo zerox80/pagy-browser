@@ -1,8 +1,8 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#ifndef COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_H_
-#define COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_H_
+#ifndef COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_H_
+#define COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_H_
 
 #include <optional>
 
@@ -11,7 +11,7 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 inline constexpr char kInstallPageHost[] = "add-extension";
 inline constexpr char kInstallPageUrl[] = "chrome://add-extension/";
@@ -41,6 +41,6 @@ class InstallPageUIConfig
   InstallPageUIConfig();
 };
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions
 
-#endif  // COMPONENTS_PAGY_EXTENSIONS_INSTALL_PAGE_H_
+#endif  // COMPONENTS_MAVI_EXTENSIONS_INSTALL_PAGE_H_

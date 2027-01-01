@@ -1,7 +1,7 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#include "components/pagy_extensions/preferences.h"
+#include "components/mavi_extensions/preferences.h"
 
 #include <string>
 #include <utility>
@@ -16,12 +16,12 @@
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/pagy_extensions/install_page.h"
+#include "components/mavi_extensions/install_page.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "url/gurl.h"
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 namespace {
 
@@ -74,4 +74,4 @@ void AddDefaultBookmark(bookmarks::BookmarkModel& model, PrefService& prefs) {
                             base::Unretained(&prefs)));
 }
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions

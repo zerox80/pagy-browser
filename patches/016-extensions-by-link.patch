@@ -14,7 +14,7 @@ index d20eaa9..ddee2f9 100644
      "//components/favicon_base",
      "//components/history/core/browser",
      "//components/os_crypt/async/browser",
-+    "//components/pagy_extensions",
++    "//components/mavi_extensions",
      "//components/policy:generated",
      "//components/pref_registry",
      "//components/prefs",
@@ -26,7 +26,7 @@ index 290423a..61c6310 100644
  #include "chrome/browser/undo/bookmark_undo_service_factory.h"
  #include "components/bookmarks/browser/bookmark_model.h"
  #include "components/bookmarks/browser/bookmark_utils.h"
-+#include "components/pagy_extensions/preferences.h"
++#include "components/mavi_extensions/preferences.h"
  #include "components/sync_bookmarks/bookmark_sync_service.h"
  #include "components/undo/bookmark_undo_service.h"
  
@@ -34,7 +34,7 @@ index 290423a..61c6310 100644
    bookmark_model->Load(profile->GetPath());
    BookmarkUndoServiceFactory::GetForProfile(profile)
        ->StartObservingBookmarkModel(bookmark_model.get());
-+  pagy_extensions::AddDefaultBookmark(*bookmark_model, *profile->GetPrefs());
++  mavi_extensions::AddDefaultBookmark(*bookmark_model, *profile->GetPrefs());
    return bookmark_model;
  }
  
@@ -46,7 +46,7 @@ index 8f85296..a46b47f 100644
  
    deps = [
      ":status_text_builder_utils",
-+    "//components/pagy_extensions",
++    "//components/mavi_extensions",
      "//chrome/browser:browser_process",
      "//chrome/browser:primitives",
      "//chrome/browser/actor",
@@ -58,7 +58,7 @@ index d652fd1..8cdfb15 100644
  
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
  #include "chrome/browser/extensions/api/downloads/downloads_api.h"
-+#include "components/pagy_extensions/install_page.h"
++#include "components/mavi_extensions/install_page.h"
 +#include "extensions/browser/crx_file_info.h"
  #include "extensions/browser/crx_installer.h"
  #include "extensions/browser/extension_util.h"
@@ -74,7 +74,7 @@ index d652fd1..8cdfb15 100644
          download_crx_util::CreateCrxInstaller(profile_, *item));
  
 -    if (download_crx_util::OffStoreInstallAllowedByPrefs(profile_, *item)) {
-+    const bool from_install_page = pagy_extensions::IsInstallPageDownload(
++    const bool from_install_page = mavi_extensions::IsInstallPageDownload(
 +        item->GetRequestInitiator(), item->GetOriginalUrl());
 +    if (from_install_page ||
 +        download_crx_util::OffStoreInstallAllowedByPrefs(profile_, *item)) {
@@ -87,7 +87,7 @@ index d652fd1..8cdfb15 100644
  
 -    installer->InstallCrx(item->GetFullPath());
 +    if (from_install_page) {
-+      // Pagy Browser: has to be signed by the Chrome Web Store.
++      // mavi-browser: has to be signed by the Chrome Web Store.
 +      installer->InstallCrxFile(extensions::CRXFileInfo(
 +          item->GetFullPath(), extensions::GetWebstoreVerifierFormat(
 +                                   /*test_publisher_enabled=*/false)));
@@ -105,7 +105,7 @@ index b4ba276..d8a23f4 100644
      "//components/embedder_support:user_agent",
      "//components/enterprise/common/proto:connectors_proto",
      "//components/keyed_service/content",
-+    "//components/pagy_extensions",
++    "//components/mavi_extensions",
      "//components/policy/core/browser",
      "//components/policy/core/common",
      "//components/pref_registry",
@@ -117,7 +117,7 @@ index 9e2b997..2438cb6 100644
  #include "components/keyed_service/content/browser_context_dependency_manager.h"
  #include "components/keyed_service/core/simple_dependency_manager.h"
  #include "components/keyed_service/core/simple_keyed_service_factory.h"
-+#include "components/pagy_extensions/preferences.h"
++#include "components/mavi_extensions/preferences.h"
  #include "components/password_manager/core/common/password_manager_pref_names.h"
  #include "components/policy/core/common/cloud/cloud_policy_manager.h"
  #include "components/pref_registry/pref_registry_syncable.h"
@@ -125,7 +125,7 @@ index 9e2b997..2438cb6 100644
        prefs::kNetworkPredictionOptions,
        base::Value(
            static_cast<int>(prefetch::NetworkPredictionOptions::kDisabled)));
-+  pagy_extensions::RegisterProfilePrefs(pref_registry);
++  mavi_extensions::RegisterProfilePrefs(pref_registry);
  }
  
  std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefService(
@@ -137,7 +137,7 @@ index c56b156..2949e55 100644
      ":ntp_tiles_internals_ui",
      ":signin_internals_ui",
      ":webui",
-+    "//components/pagy_extensions",
++    "//components/mavi_extensions",
      "//chrome/browser/actor/ui:actor_overlay",
      "//chrome/browser/browser_actuator/internals",
      "//chrome/browser/contextual_tasks:ui",
@@ -149,7 +149,7 @@ index 4503ab6..491a614 100644
  #include "components/safe_browsing/buildflags.h"
  #include "components/security_interstitials/content/connection_help_ui.h"
  #include "components/security_interstitials/content/known_interception_disclosure_ui.h"
-+#include "components/pagy_extensions/install_page.h"
++#include "components/mavi_extensions/install_page.h"
  #include "components/webui/user_actions/user_actions_ui.h"
  #include "content/public/browser/webui_config_map.h"
  #include "extensions/buildflags/buildflags.h"
@@ -157,7 +157,7 @@ index 4503ab6..491a614 100644
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
    auto& map = content::WebUIConfigMap::GetInstance();
-+  map.AddWebUIConfig(std::make_unique<pagy_extensions::InstallPageUIConfig>());
++  map.AddWebUIConfig(std::make_unique<mavi_extensions::InstallPageUIConfig>());
    map.AddWebUIConfig(std::make_unique<AccessibilityUIConfig>());
    map.AddWebUIConfig(std::make_unique<AutofillInternalsUIConfig>());
    map.AddWebUIConfig(std::make_unique<BluetoothInternalsUIConfig>());

@@ -1,13 +1,15 @@
-# Pagy Browser
+# mavi-browser for PC
 
 A browser based on Chromium with a built-in ad blocker.
 The filter list comes from [pagy-blocker](https://github.com/zerox80/pagy-blocker), but the blocker is not an extension, it sits right in the network part of the browser.
 The browser also never talks to Google on its own.
+It was called Pagy Browser before.
+The version for Android is in [mavi-browser](https://github.com/zerox80/mavi-browser).
 
 There is no Chromium code in this repo, only patches, the code of the blocker and scripts.
 With that anyone can build the browser, always from the newest Chromium version.
 
-If you do not want to build it, there are finished packages for Debian, Ubuntu, Fedora, openSUSE and others under [Releases](https://github.com/zerox80/pagy-browser/releases).
+If you do not want to build it, there are finished packages for Debian, Ubuntu, Fedora, openSUSE and others under [Releases](https://github.com/zerox80/mavi-browser-pc/releases).
 
 ## Build it yourself
 
@@ -30,7 +32,7 @@ Then start it:
 scripts/run.sh
 ```
 
-Or build and install it right away, with a menu entry and the command `pagy-browser`:
+Or build and install it right away, with a menu entry and the command `mavi-browser-pc`:
 
 ```bash
 scripts/all.sh --install
@@ -48,7 +50,7 @@ If you already have a finished build, `scripts/package.sh` and then `scripts/ins
 
 `scripts/package.sh` packs the finished browser three times: as `.deb` for Debian, Ubuntu and Mint, as `.rpm` for Fedora and openSUSE and as `tar.xz` for everything else.
 You do not need `dpkg` or `rpmbuild` for that, only `readelf` (part of `binutils`).
-The packages put the browser into `/opt/pagy-browser` and add a menu entry and the command `pagy-browser`.
+The packages put the browser into `/opt/mavi-browser-pc` and add a menu entry and the command `mavi-browser-pc`.
 They are not signed and there is no package source, so updates have to be installed by hand.
 
 ### Publish it as a GitHub release
@@ -109,11 +111,11 @@ You can change some things with variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `PAGY_WORK_DIR` | Folder for the source and the build, default is `build/` |
-| `PAGY_CHANNEL` | `stable`, `beta` or `dev` |
-| `PAGY_VERSION` | A fixed version instead of the newest one |
-| `PAGY_JOBS` | Number of parallel jobs, lower it if you run out of memory |
-| `PAGY_CCACHE` | `1` forces ccache, `0` turns it off |
+| `MAVI_WORK_DIR` | Folder for the source and the build, default is `build/` |
+| `MAVI_CHANNEL` | `stable`, `beta` or `dev` |
+| `MAVI_VERSION` | A fixed version instead of the newest one |
+| `MAVI_JOBS` | Number of parallel jobs, lower it if you run out of memory |
+| `MAVI_CCACHE` | `1` forces ccache, `0` turns it off |
 
 On my Ryzen 5 5600 with 32 GB RAM the first build with `fast` took around three hours.
 

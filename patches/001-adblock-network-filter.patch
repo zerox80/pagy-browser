@@ -15,7 +15,7 @@ index 6318bd4..9217af2 100644
            ContentSettingsType::STORAGE_ACCESS,
            ContentSettingsType::FEDERATED_IDENTITY_SHARING,
            ContentSettingsType::LEGACY_COOKIE_SCOPE,
-+          // Pagy Browser: the network service needs it for the ad filter.
++          // mavi-browser: the network service needs it for the ad filter.
 +          ContentSettingsType::ADS,
        });
    return kInstance;
@@ -84,7 +84,7 @@ index 20d8952..d94f26c 100644
    void set_content_settings(ContentSettingsType type,
                              const ContentSettingsForOneType& settings);
  
-+  // Pagy Browser: whether ads are filtered on the site `top_frame_origin`. The
++  // mavi-browser: whether ads are filtered on the site `top_frame_origin`. The
 +  // user can switch the filter off per site or everywhere ("Ads" setting).
 +  bool IsAdblockEnabled(const url::Origin& top_frame_origin) const;
 +
@@ -107,7 +107,7 @@ index 512fd63..90754d6 100644
          net::WebTransportError(net::ERR_NETWORK_ACCESS_REVOKED));
      return;
    }
-+  // Pagy Browser: WebTransport does not go through the network delegate.
++  // mavi-browser: WebTransport does not go through the network delegate.
 +  if (cookie_manager()->cookie_settings().IsAdblockEnabled(origin) &&
 +      pagy_adblock::IsAdRequest(url, origin)) {
 +    mojo::Remote<mojom::WebTransportHandshakeClient> remote_handshake_client(
@@ -123,7 +123,7 @@ index 512fd63..90754d6 100644
      return;
    }
  
-+  // Pagy Browser: do not even open a connection to something that is going to
++  // mavi-browser: do not even open a connection to something that is going to
 +  // be blocked.
 +  const std::optional<net::SchemefulSite>& top_frame_site =
 +      network_anonymization_key.GetTopFrameSite();
@@ -156,7 +156,7 @@ index e9fa461..67bfc5a 100644
    return loader ? loader->GetPermissionsPolicy() : std::nullopt;
  }
 +
-+// Pagy Browser: returns true if the ad filter rejects `request`. `url` is where
++// mavi-browser: returns true if the ad filter rejects `request`. `url` is where
 +// it is about to go, which differs from request.url() for some redirects.
 +bool IsBlockedAd(const net::URLRequest& request,
 +                 const GURL& url,
@@ -190,7 +190,7 @@ index a03063d..4f82657 100644
        DCHECK(cors_error_status_.has_value());
        status.error_code = net::ERR_FAILED;
      }
-+    // Pagy Browser: hide the element that wanted to load a blocked request.
++    // mavi-browser: hide the element that wanted to load a blocked request.
 +    status.should_collapse_initiator = error_code == net::ERR_BLOCKED_BY_CLIENT;
      status.exists_in_cache = url_request_->response_info().was_cached;
      status.completion_time = base::TimeTicks::Now();

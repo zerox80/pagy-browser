@@ -22,6 +22,8 @@ revert() {
   for component in "${COMPONENT_PATHS[@]}"; do
     rm -rf "${SRC_DIR:?}/${component:?}"
   done
+  # Was called like this before the browser got its new name.
+  rm -rf "${SRC_DIR:?}/components/pagy_extensions"
   rm -f "${APPLIED_PATCH:?}"
 }
 

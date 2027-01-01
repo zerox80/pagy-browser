@@ -1,4 +1,4 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
 #ifndef COMPONENTS_PAGY_ADBLOCK_FILTER_MATCHER_H_

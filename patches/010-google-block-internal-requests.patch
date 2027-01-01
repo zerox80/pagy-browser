@@ -14,7 +14,7 @@ index 756e72f..ed1158b 100644
  
    MaybeTruncateReferrer(request, *effective_url);
  
-+  // Pagy Browser: updates, sync, suggestions and all the other background
++  // mavi-browser: updates, sync, suggestions and all the other background
 +  // services must not reach Google.
 +  if (pagy_adblock::IsGoogleHost(effective_url->host()) &&
 +      pagy_adblock::IsBrowserInternalRequest(*request)) {
@@ -41,7 +41,7 @@ index e0f6782..6c7cae8 100644
      mojo::PendingReceiver<mojom::ProxyResolvingSocket> receiver,
      mojo::PendingRemote<mojom::SocketObserver> observer,
      CreateProxyResolvingSocketCallback callback) {
-+  // Pagy Browser: only browser services use these sockets, mainly GCM.
++  // mavi-browser: only browser services use these sockets, mainly GCM.
 +  if (pagy_adblock::IsGoogleHost(url.host())) {
 +    std::move(callback).Run(net::ERR_BLOCKED_BY_CLIENT, std::nullopt,
 +                            std::nullopt, mojo::ScopedDataPipeConsumerHandle(),

@@ -1,7 +1,7 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#include "components/pagy_extensions/preferences.h"
+#include "components/mavi_extensions/preferences.h"
 
 #include <memory>
 #include <string>
@@ -16,11 +16,11 @@
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
-#include "components/pagy_extensions/install_page.h"
+#include "components/mavi_extensions/install_page.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 namespace {
 
@@ -51,9 +51,9 @@ class EventRecorder : public bookmarks::BaseBookmarkModelObserver {
       observation_{this};
 };
 
-class PagyPreferencesTest : public testing::Test {
+class MaviPreferencesTest : public testing::Test {
  public:
-  PagyPreferencesTest() {
+  MaviPreferencesTest() {
     bookmarks::RegisterProfilePrefs(prefs_.registry());
     RegisterProfilePrefs(prefs_.registry());
     model_ = bookmarks::TestBookmarkClient::CreateModel();
@@ -67,17 +67,17 @@ class PagyPreferencesTest : public testing::Test {
   std::unique_ptr<bookmarks::BookmarkModel> model_;
 };
 
-TEST_F(PagyPreferencesTest, UpdatesAreOffUntilTheUserWantsThem) {
+TEST_F(MaviPreferencesTest, UpdatesAreOffUntilTheUserWantsThem) {
   EXPECT_FALSE(AreUpdatesEnabled(prefs_));
   prefs_.SetBoolean(kUpdateExtensions, true);
   EXPECT_TRUE(AreUpdatesEnabled(prefs_));
 }
 
-TEST_F(PagyPreferencesTest, ShowsTheBookmarkBar) {
+TEST_F(MaviPreferencesTest, ShowsTheBookmarkBar) {
   EXPECT_TRUE(prefs_.GetBoolean(bookmarks::prefs::kShowBookmarkBar));
 }
 
-TEST_F(PagyPreferencesTest, AddsTheBookmarkOnlyOnce) {
+TEST_F(MaviPreferencesTest, AddsTheBookmarkOnlyOnce) {
   AddDefaultBookmark(*model_, prefs_);
   task_environment_.RunUntilIdle();
   ASSERT_EQ(bar().children().size(), 1u);
@@ -96,7 +96,7 @@ TEST_F(PagyPreferencesTest, AddsTheBookmarkOnlyOnce) {
 
 // The browser crashes if an observer sees the bookmark before it knows that the
 // model is loaded.
-TEST_F(PagyPreferencesTest, AddsTheBookmarkAfterEverybodyKnowsTheModel) {
+TEST_F(MaviPreferencesTest, AddsTheBookmarkAfterEverybodyKnowsTheModel) {
   bookmarks::BookmarkModel model(
       std::make_unique<bookmarks::TestBookmarkClient>());
   AddDefaultBookmark(model, prefs_);
@@ -106,7 +106,7 @@ TEST_F(PagyPreferencesTest, AddsTheBookmarkAfterEverybodyKnowsTheModel) {
   EXPECT_EQ(recorder.events(), (std::vector<std::string>{"loaded", "added"}));
 }
 
-TEST_F(PagyPreferencesTest, SurvivesAModelThatGoesAway) {
+TEST_F(MaviPreferencesTest, SurvivesAModelThatGoesAway) {
   {
     bookmarks::BookmarkModel model(
         std::make_unique<bookmarks::TestBookmarkClient>());
@@ -122,4 +122,4 @@ TEST_F(PagyPreferencesTest, SurvivesAModelThatGoesAway) {
 
 }  // namespace
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions

@@ -13,7 +13,7 @@ index 10168a2..7c79418 100644
      "//components/infobars/core",
      "//components/no_state_prefetch/browser",
      "//components/performance_manager",
-+    "//components/pagy_extensions",
++    "//components/mavi_extensions",
      "//components/policy/core/browser",
      "//components/policy/core/common",
      "//components/pref_registry",
@@ -26,7 +26,7 @@ index fc052a6..b41a962 100644
    }
    downloader->set_manifest_query_params(manifest_query_params);
 -  downloader->set_ping_enabled_domain("google.com");
-+  // Pagy Browser: no usage pings, so no set_ping_enabled_domain().
++  // mavi-browser: no usage pings, so no set_ping_enabled_domain().
    return downloader;
  }
  
@@ -38,7 +38,7 @@ index fd6684c..0caa9a5 100644
  #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
  #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
  #include "chrome/browser/profiles/profile.h"
-+#include "components/pagy_extensions/preferences.h"
++#include "components/mavi_extensions/preferences.h"
  #include "components/prefs/pref_service.h"
  #include "components/update_client/update_query_params.h"
  #include "content/public/browser/browser_context.h"
@@ -48,7 +48,7 @@ index fd6684c..0caa9a5 100644
    alive_ = true;
 +  update_setting_registrar_.Init(prefs_);
 +  update_setting_registrar_.Add(
-+      pagy_extensions::kUpdateExtensions,
++      mavi_extensions::kUpdateExtensions,
 +      base::BindRepeating(&ExtensionUpdater::CheckSoon,
 +                          base::Unretained(this)));
    // Check soon, and set up the first delayed check.
@@ -66,8 +66,8 @@ index fd6684c..0caa9a5 100644
    CHECK(alive_);
    CHECK(pending_extension_manager_);
  
-+  // Pagy Browser: do not ask Google unless the user wants that.
-+  if (!pagy_extensions::AreUpdatesEnabled(*prefs_)) {
++  // mavi-browser: do not ask Google unless the user wants that.
++  if (!mavi_extensions::AreUpdatesEnabled(*prefs_)) {
 +    will_check_soon_ = false;
 +    if (params.callback) {
 +      std::move(params.callback).Run();
@@ -87,7 +87,7 @@ index fd6684c..0caa9a5 100644
 -  GURL update_url = GetEffectiveUpdateURL(*extension);
 -  return update_url.is_empty() ||
 -         extension_urls::IsWebstoreUpdateUrl(update_url);
-+  // Pagy Browser: UpdateService tells Google more than ExtensionDownloader.
++  // mavi-browser: UpdateService tells Google more than ExtensionDownloader.
 +  return false;
  }
  
@@ -108,7 +108,7 @@ index c5cb7f1..ceecdf8 100644
  
    raw_ptr<ExtensionPrefs> extension_prefs_ = nullptr;
    raw_ptr<PrefService> prefs_ = nullptr;
-+  // Pagy Browser: checks right away when the user switches updates on.
++  // mavi-browser: checks right away when the user switches updates on.
 +  PrefChangeRegistrar update_setting_registrar_;
    raw_ptr<Profile> profile_ = nullptr;
  
@@ -122,7 +122,7 @@ index 765a971..5439f29 100644
      std::unique_ptr<ManifestFetchData> fetch_data) {
    const ExtensionIdSet extension_ids = fetch_data->GetExtensionIds();
 -  if (!ExtensionsBrowserClient::Get()->IsBackgroundUpdateAllowed()) {
-+  // Pagy Browser: this is for updates the user has switched on, the switch for
++  // mavi-browser: this is for updates the user has switched on, the switch for
 +  // all other background requests does not apply.
 +  constexpr bool kFollowBackgroundSwitch = false;
 +  if (kFollowBackgroundSwitch &&
@@ -134,7 +134,7 @@ index 765a971..5439f29 100644
              "%s-%s", UpdateQueryParams::GetProdIdString(UpdateQueryParams::CRX),
              UpdateQueryParams::GetProdVersion().c_str()));
      resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-+    // Pagy Browser: requests to Google without an initiator are blocked.
++    // mavi-browser: requests to Google without an initiator are blocked.
 +    resource_request->request_initiator =
 +        url::Origin::Create(active_request->full_url());
    } else {
@@ -144,7 +144,7 @@ index 765a971..5439f29 100644
    extension_loader_resource_request_ =
        std::make_unique<network::ResourceRequest>();
    extension_loader_resource_request_->url = fetch->url;
-+  // Pagy Browser: requests to Google without an initiator are blocked.
++  // mavi-browser: requests to Google without an initiator are blocked.
 +  extension_loader_resource_request_->request_initiator =
 +      url::Origin::Create(fetch->url);
  

@@ -6,23 +6,28 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Everything big (depot_tools, Chromium checkout, build output) lives here.
-# Override with PAGY_WORK_DIR=/some/big/disk.
-WORK_DIR="${PAGY_WORK_DIR:-$ROOT_DIR/build}"
+# Override with MAVI_WORK_DIR=/some/big/disk.
+WORK_DIR="${MAVI_WORK_DIR:-$ROOT_DIR/build}"
 DEPOT_TOOLS_DIR="$WORK_DIR/depot_tools"
 CHROMIUM_DIR="$WORK_DIR/chromium"
 SRC_DIR="$CHROMIUM_DIR/src"
 
 # Which release channel "latest" means: stable, beta or dev.
-CHANNEL="${PAGY_CHANNEL:-stable}"
+CHANNEL="${MAVI_CHANNEL:-stable}"
 
 # Build profile, matches a file in args/. The output goes to out/<profile>.
-PROFILE="${PAGY_PROFILE:-release}"
+PROFILE="${MAVI_PROFILE:-release}"
 OUT_DIR="$SRC_DIR/out/$PROFILE"
 
 # Exactly what is currently applied to the checkout, needed to take it out again.
-APPLIED_PATCH="$CHROMIUM_DIR/.pagy-applied.patch"
+APPLIED_PATCH="$CHROMIUM_DIR/.mavi-applied.patch"
 # Our files as they were before the last --revert, see restore_timestamps.
-SAVED_DIR="$CHROMIUM_DIR/.pagy-saved"
+SAVED_DIR="$CHROMIUM_DIR/.mavi-saved"
+# The browser was called Pagy Browser before. Without these files a finished
+# build would start from zero.
+for old in "$CHROMIUM_DIR"/.pagy-* "$SRC_DIR"/out/*/.pagy-version; do
+  [[ ! -e "$old" ]] || mv "$old" "${old/\/.pagy-//.mavi-}"
+done
 
 # Answers that are remembered, --reset forgets them. A file contains "no", the one
 # for GitHub can also contain the repository.
@@ -31,7 +36,7 @@ INSTALL_ANSWER="$WORK_DIR/install-answer"
 
 # Where our own sources end up inside the checkout.
 COMPONENT_PATH="components/pagy_adblock"
-COMPONENT_PATHS=("$COMPONENT_PATH" "components/pagy_extensions")
+COMPONENT_PATHS=("$COMPONENT_PATH" "components/mavi_extensions")
 
 # The Chromium build tools have their own usage reporting. It is meant for
 # Google employees only, but switch it off anyway.
@@ -80,12 +85,24 @@ ignore_typed_keys() {
   while read -r -t 0.1; do :; done
 }
 
-# The command pagy-browser for the browser in folder $1.
+# The command mavi-browser-pc for the browser in folder $1.
 launcher_script() {
   cat <<LAUNCHER
 #!/bin/sh
+# The browser was called Pagy Browser before, take over its profile. If it is
+# still running, just open a window there.
+config="\${XDG_CONFIG_HOME:-\$HOME/.config}" cache="\${XDG_CACHE_HOME:-\$HOME/.cache}"
+if [ -d "\$config/pagy-browser" ] && [ ! -e "\$config/mavi-browser-pc" ]; then
+  pid="\$(readlink "\$config/pagy-browser/SingletonLock")"
+  if [ -n "\$pid" ] && kill -0 "\${pid##*-}" 2>/dev/null; then
+    set -- --user-data-dir="\$config/pagy-browser" "\$@"
+  else
+    mv "\$config/pagy-browser" "\$config/mavi-browser-pc"
+    [ -e "\$cache/mavi-browser-pc" ] || mv "\$cache/pagy-browser" "\$cache/mavi-browser-pc" 2>/dev/null
+  fi
+fi
 # Same name as the menu entry, so the window gets the right icon.
-export CHROME_DESKTOP=pagy-browser.desktop
+export CHROME_DESKTOP=mavi-browser-pc.desktop
 export CHROME_WRAPPER="\$0"
 exec "$1/chrome" "\$@"
 LAUNCHER
@@ -96,13 +113,13 @@ desktop_entry() {
   cat <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Pagy Browser
+Name=mavi-browser
 GenericName=Web Browser
 Exec=$1 %U
-Icon=pagy-browser
+Icon=mavi-browser-pc
 Terminal=false
 StartupNotify=true
-StartupWMClass=pagy-browser
+StartupWMClass=mavi-browser-pc
 Categories=Network;WebBrowser;
 MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
 Actions=new-window;private;
@@ -122,7 +139,7 @@ install_icons() {
   local size
   for size in 24 48 64 128 256; do
     install -Dm644 "$SRC_DIR/chrome/app/theme/chromium/product_logo_$size.png" \
-      "$1/icons/hicolor/${size}x$size/apps/pagy-browser.png"
+      "$1/icons/hicolor/${size}x$size/apps/mavi-browser-pc.png"
   done
 }
 
@@ -167,7 +184,7 @@ compile_filters() {
 # everywhere would cause an almost complete rebuild every time.
 save_timestamps() {
   local file
-  rm -rf "${CHROMIUM_DIR:?}/.pagy-saved"
+  rm -rf "${CHROMIUM_DIR:?}/.mavi-saved"
   mkdir -p "$SAVED_DIR"
   for file in "$@"; do
     [[ ! -f "$SRC_DIR/$file" ]] || (cd "$SRC_DIR" && cp -p --parents "$file" "$SAVED_DIR")
@@ -186,9 +203,9 @@ restore_timestamps() {
 
 # ccache is used if it is installed when a profile is built for the first time.
 # After that the choice stays, changing it means compiling everything again.
-# PAGY_CCACHE=1 or PAGY_CCACHE=0 overrides this.
+# MAVI_CCACHE=1 or MAVI_CCACHE=0 overrides this.
 want_ccache() {
-  case "${PAGY_CCACHE:-}" in
+  case "${MAVI_CCACHE:-}" in
     1) need ccache; return 0 ;;
     0) return 1 ;;
   esac
@@ -208,7 +225,7 @@ source_version() {
 # of the time and does nothing for the browser. Leaving it out means compiling
 # everything again, so a finished profile waits for the next Chromium version.
 skip_style_checks() {
-  local args="$OUT_DIR/args.gn" built="$OUT_DIR/.pagy-version"
+  local args="$OUT_DIR/args.gn" built="$OUT_DIR/.mavi-version"
   [[ -f "$args" && -f "$built" ]] || return 0
   grep -q '^clang_use_chrome_plugins = false' "$args" ||
     [[ "$(cat "$built")" != "$(source_version)" ]]
@@ -230,7 +247,7 @@ generate_build_files() {
     args+=$'\n\nclang_use_chrome_plugins = false'
   fi
   mkdir -p "$OUT_DIR"
-  source_version > "$OUT_DIR/.pagy-version"
+  source_version > "$OUT_DIR/.mavi-version"
   # A new timestamp alone would already cause work, so only write real changes.
   if [[ ! -f "$OUT_DIR/args.gn" || "$(cat "$OUT_DIR/args.gn")" != "$args" ]]; then
     printf '%s\n' "$args" > "$OUT_DIR/args.gn"
@@ -239,10 +256,10 @@ generate_build_files() {
   (cd "$SRC_DIR" && gn gen "$OUT_DIR")
 }
 
-# Compiles the given targets. PAGY_JOBS limits the number of parallel jobs.
+# Compiles the given targets. MAVI_JOBS limits the number of parallel jobs.
 compile() {
   local jobs=()
-  [[ -z "${PAGY_JOBS:-}" ]] || jobs=(-j "$PAGY_JOBS")
+  [[ -z "${MAVI_JOBS:-}" ]] || jobs=(-j "$MAVI_JOBS")
   (cd "$SRC_DIR" && autoninja -C "$OUT_DIR" "${jobs[@]}" "$@")
 }
 

@@ -19,7 +19,7 @@ for arg in "$@"; do
     --github | --github=*) github="$arg" ;;
     --reset) reset="$arg" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
-    *) export PAGY_PROFILE="$arg" ;;
+    *) export MAVI_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -27,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # Ask now and not after hours of downloading and compiling.
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" --setup "$github"
 
-version="${PAGY_VERSION:-$("$ROOT_DIR/scripts/latest-version.sh")}"
+version="${MAVI_VERSION:-$("$ROOT_DIR/scripts/latest-version.sh")}"
 # Takes seconds and saves a long download if the patches are not ready yet.
 "$ROOT_DIR/scripts/check-patches.sh" "$version"
 "$ROOT_DIR/scripts/fetch-source.sh" "$version"

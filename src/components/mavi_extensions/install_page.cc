@@ -1,7 +1,7 @@
-// Copyright 2026 The Pagy Browser Authors
+// Copyright 2026 The mavi-browser Authors
 // Use of this source code is governed by the MIT license in the LICENSE file.
 
-#include "components/pagy_extensions/install_page.h"
+#include "components/mavi_extensions/install_page.h"
 
 #include <memory>
 #include <string>
@@ -12,8 +12,8 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
-#include "components/pagy_extensions/install_page_resources.h"
-#include "components/pagy_extensions/preferences.h"
+#include "components/mavi_extensions/install_page_resources.h"
+#include "components/mavi_extensions/preferences.h"
 #include "components/prefs/pref_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
@@ -23,7 +23,7 @@
 #include "content/public/browser/web_ui_message_handler.h"
 #include "content/public/common/url_constants.h"
 
-namespace pagy_extensions {
+namespace mavi_extensions {
 
 namespace {
 
@@ -95,4 +95,4 @@ InstallPageUI::~InstallPageUI() = default;
 InstallPageUIConfig::InstallPageUIConfig()
     : DefaultWebUIConfig(content::kChromeUIScheme, kInstallPageHost) {}
 
-}  // namespace pagy_extensions
+}  // namespace mavi_extensions

@@ -4,14 +4,14 @@
 #
 #   scripts/check-google.sh [release|fast] [seconds]
 #
-# PAGY_BROWSER=/usr/bin/chromium tests another browser, good for comparing.
+# MAVI_BROWSER=/usr/bin/chromium tests another browser, good for comparing.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
-[[ $# -lt 1 ]] || export PAGY_PROFILE="$1"
+[[ $# -lt 1 ]] || export MAVI_PROFILE="$1"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need python3 ss
 
 seconds="${2:-60}"
-browser="${PAGY_BROWSER:-$OUT_DIR/chrome}"
+browser="${MAVI_BROWSER:-$OUT_DIR/chrome}"
 [[ -x "$browser" ]] || die "$browser does not exist, run scripts/build.sh first."
 
 tmp="$(mktemp -d)"

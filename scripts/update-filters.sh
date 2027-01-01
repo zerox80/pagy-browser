@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need curl python3
 
-url="${PAGY_FILTER_URL:-https://raw.githubusercontent.com/zerox80/pagy-blocker/HEAD/filter_lists/filter_optimized.txt}"
+url="${MAVI_FILTER_URL:-https://raw.githubusercontent.com/zerox80/pagy-blocker/HEAD/filter_lists/filter_optimized.txt}"
 target="$ROOT_DIR/filter_lists/pagy_filters.txt"
 download="$(mktemp)"
 tmp="$(mktemp)"

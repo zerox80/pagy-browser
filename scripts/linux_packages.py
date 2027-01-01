@@ -18,13 +18,14 @@ import subprocess
 import tarfile
 import time
 
-NAME = "pagy-browser"
+NAME = "mavi-browser-pc"
+OLD_NAME = "pagy-browser"
 SUMMARY = "Browser based on Chromium with a built-in ad blocker"
 DESCRIPTION = [
     "Ads and trackers are blocked inside the browser, no extension needed.",
     "The background services from Google are turned off.",
 ]
-HOMEPAGE = "https://github.com/zerox80/pagy-browser"
+HOMEPAGE = "https://github.com/zerox80/mavi-browser-pc"
 MAINTAINER = "zerox80 <115537871+zerox80@users.noreply.github.com>"
 LICENSE = "MIT and BSD-3-Clause and others, see chrome://credits"
 
@@ -187,6 +188,9 @@ def build_deb(files, needed, version, arch, now, target):
         f"Depends: {', '.join(debian_dependencies(needed))}",
         "Recommends: fonts-liberation",
         "Provides: www-browser",
+        # The name of the package before the browser was renamed.
+        f"Conflicts: {OLD_NAME}",
+        f"Replaces: {OLD_NAME}",
         "Section: web",
         "Priority: optional",
         f"Homepage: {HOMEPAGE}",
@@ -332,11 +336,14 @@ def build_rpm(files, needed, version, release, arch, number, now, target):
         1049: (STRINGS, [name for name, _, _ in requires]),
         1050: (STRINGS, [wanted for _, _, wanted in requires]),
         1064: (STRING, "4.14.0"),
+        1090: (STRINGS, [OLD_NAME]),
         1095: (INT32, [1] * count),
         1096: (INT32, list(range(1, count + 1))),
         1097: (STRINGS, [""] * count),
         1112: (INT32, [EQUAL] * 2),
         1113: (STRINGS, [full_version] * 2),
+        1114: (INT32, [0]),
+        1115: (STRINGS, [""]),
         1116: (INT32, [folders.index(os.path.dirname(file.path).rstrip("/") + "/")
                        for file in files]),
         1117: (STRINGS, [os.path.basename(file.path) for file in files]),
