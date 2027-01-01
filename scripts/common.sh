@@ -92,12 +92,15 @@ launcher_script() {
 # The browser was called Pagy Browser before, take over its profile. If it is
 # still running, just open a window there.
 config="\${XDG_CONFIG_HOME:-\$HOME/.config}" cache="\${XDG_CACHE_HOME:-\$HOME/.cache}"
-if [ -d "\$config/pagy-browser" ] && [ ! -e "\$config/mavi-browser-pc" ]; then
+if [ -d "\$config/pagy-browser" ] && [ ! -e "\$config/mavi-browser-pc/Local State" ]; then
   pid="\$(readlink "\$config/pagy-browser/SingletonLock")"
   if [ -n "\$pid" ] && kill -0 "\${pid##*-}" 2>/dev/null; then
     set -- --user-data-dir="\$config/pagy-browser" "\$@"
   else
-    mv "\$config/pagy-browser" "\$config/mavi-browser-pc"
+    # Commands like --version leave a folder without a profile behind.
+    rm -rf "\$config/mavi-browser-pc/Crash Reports"
+    rmdir "\$config/mavi-browser-pc" 2>/dev/null
+    [ -e "\$config/mavi-browser-pc" ] || mv "\$config/pagy-browser" "\$config/mavi-browser-pc"
     [ -e "\$cache/mavi-browser-pc" ] || mv "\$cache/pagy-browser" "\$cache/mavi-browser-pc" 2>/dev/null
   fi
 fi
