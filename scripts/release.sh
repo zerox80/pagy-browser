@@ -10,21 +10,38 @@
 #
 # --github=name/repository or PAGY_REPO pick the repository, otherwise it is the
 # one of this folder. If there is none the script asks and remembers the answer.
-dry_run=0 yes=0 setup=0 wanted="${PAGY_REPO:-}"
+# A no is remembered too, then nothing is uploaded until you use --reset or
+# --github=name/repository. --reset forgets all saved answers first and works with
+# everything above, the build stays.
+dry_run=0 yes=0 setup=0 reset=0 named=0 wanted="${PAGY_REPO:-}"
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
     --yes) yes=1 ;;
     --setup) setup=1 ;;
+    --reset) reset=1 ;;
     --github) ;;
-    --github=*) wanted="${arg#*=}" ;;
+    --github=*) wanted="${arg#*=}" named=1 ;;
     -*) echo "Unknown option $arg" >&2; exit 1 ;;
     *) export PAGY_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+[[ $reset -eq 0 ]] || forget_answers
+if [[ $dry_run -eq 0 && $named -eq 0 ]] && said_no "$GITHUB_ANSWER"; then
+  warn "You said no to GitHub before, so nothing gets uploaded. Use --reset to change that."
+  [[ $setup -eq 1 ]] || exit 1
+  exit 0
+fi
 need gh git
-saved_repo="$WORK_DIR/github-repo"
+
+# Remembers the no. With --setup the build goes on, just without a release.
+refuse() {
+  save_answer "$GITHUB_ANSWER" no
+  warn "Nothing gets uploaded, also next time. Use --reset to change that."
+  [[ $setup -eq 1 ]] || exit 1
+  exit 0
+}
 
 # Sets repo and visibility if $1 is a repository that can take a release.
 use_repo() {
@@ -53,8 +70,8 @@ repo="" visibility=""
 if [[ $dry_run -eq 0 || -n "$wanted" ]]; then
   gh auth status >/dev/null 2>&1 || die "You are not logged in to GitHub, run: gh auth login"
 fi
-if [[ -z "$wanted" && -f "$saved_repo" ]]; then
-  wanted="$(cat "$saved_repo")"
+if [[ -z "$wanted" && -f "$GITHUB_ANSWER" ]] && ! said_no "$GITHUB_ANSWER"; then
+  wanted="$(cat "$GITHUB_ANSWER")"
 fi
 if [[ -z "$wanted" && $in_git -eq 1 ]]; then
   wanted="$(cd "$ROOT_DIR" && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" || true
@@ -64,15 +81,17 @@ if [[ -n "$wanted" ]]; then
 elif [[ $dry_run -eq 0 ]]; then
   [[ -t 0 ]] || die "No GitHub repository known yet, use --github=name/repository."
   until [[ -n "$repo" ]]; do
-    read -r -p "Which GitHub repository gets the release (name/repository, empty to cancel)? " wanted ||
-      wanted=""
-    [[ -n "$wanted" ]] || die "No repository, nothing was done."
+    read -r -p "Which GitHub repository gets the release (name/repository, empty for no)? " wanted ||
+      die "No repository, nothing was done."
+    case "$wanted" in
+      "" | [nN] | [nN][oO]) refuse ;;
+    esac
     use_repo "$wanted" || repo=""
   done
 fi
 if [[ -n "$repo" ]]; then
-  mkdir -p "$WORK_DIR"
-  echo "$repo" > "$saved_repo"
+  # Only looking with --dry-run does not turn a no into a yes.
+  [[ $dry_run -eq 1 ]] && said_no "$GITHUB_ANSWER" || save_answer "$GITHUB_ANSWER" "$repo"
   log "Releases go to $repo on GitHub (${visibility,,})"
 fi
 [[ $setup -eq 0 ]] || exit 0
@@ -134,8 +153,13 @@ if [[ $dry_run -eq 1 ]]; then
   exit 0
 fi
 if [[ $yes -eq 0 ]]; then
-  read -r -p "Publish this on GitHub? [y/N] " answer || answer=""
-  [[ "$answer" == [yY]* ]] || die "Nothing was uploaded."
+  ignore_typed_keys
+  read -r -p "Publish this on GitHub? [y/N] " answer || die "Nothing was uploaded."
+  case "$answer" in
+    [yY]*) ;;
+    "" | [nN]*) refuse ;;
+    *) die "Nothing was uploaded." ;;
+  esac
 fi
 gh release create "$tag" "$archive" "$archive.sha256" --repo "$repo" \
   --title "$title" --notes-file "$notes" "${target[@]}"

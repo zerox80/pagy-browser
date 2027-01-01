@@ -24,6 +24,11 @@ APPLIED_PATCH="$CHROMIUM_DIR/.pagy-applied.patch"
 # Our files as they were before the last --revert, see restore_timestamps.
 SAVED_DIR="$CHROMIUM_DIR/.pagy-saved"
 
+# Answers that are remembered, --reset forgets them. A file contains "no", the one
+# for GitHub can also contain the repository.
+GITHUB_ANSWER="$WORK_DIR/github-repo"
+INSTALL_ANSWER="$WORK_DIR/install-answer"
+
 # Where our own sources end up inside the checkout.
 COMPONENT_PATH="components/pagy_adblock"
 COMPONENT_PATHS=("$COMPONENT_PATH" "components/pagy_extensions")
@@ -55,6 +60,24 @@ need() {
   for tool in "$@"; do
     command -v "$tool" >/dev/null 2>&1 || die "'$tool' is missing, please install it first."
   done
+}
+
+save_answer() {
+  mkdir -p "$WORK_DIR"
+  echo "$2" > "$1"
+}
+
+said_no() { [[ -f "$1" && "$(cat "$1")" == no ]]; }
+
+forget_answers() {
+  rm -f "${GITHUB_ANSWER:?}" "${INSTALL_ANSWER:?}"
+  log "All saved answers are forgotten"
+}
+
+# Keys pressed while compiling or packing are not an answer.
+ignore_typed_keys() {
+  [[ -t 0 ]] || return 0
+  while read -r -t 0.1; do :; done
 }
 
 # Prints the patches in the order of patches/series, one path per line.

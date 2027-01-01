@@ -60,6 +60,21 @@ For this [gh](https://cli.github.com) has to be installed and logged in (`gh aut
 `--github` also works with `build.sh`.
 `scripts/release.sh` uploads a build that is already finished, with `--dry-run` you only see what would be published.
 
+### Saved answers
+
+The scripts remember which repo you picked, and also if you said no to GitHub or to installing.
+After a no they do not ask again, the build then just goes on without it.
+
+If that was a mistake, start over with `--reset`:
+
+```bash
+scripts/all.sh --reset
+```
+
+This forgets all saved answers, but keeps the source and the finished build.
+It also works with `build.sh` and `release.sh`, and together with the other options.
+`--install` and `--github=name/repo` also replace an old no.
+
 ### The scripts
 
 | Script | What it does |
