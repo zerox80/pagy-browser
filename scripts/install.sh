@@ -41,6 +41,8 @@ launcher_script '$HOME/.local/opt/mavi-browser-pc' > "$launcher"
 chmod 755 "$launcher"
 
 install_icons "$data_dir"
+# Otherwise the desktop trusts its old icon cache and shows no logo.
+touch "$data_dir/icons/hicolor"
 
 desktop_entry "$launcher" > "$data_dir/applications/mavi-browser-pc.desktop"
 # The profile is not in there, the launcher takes care of that.
