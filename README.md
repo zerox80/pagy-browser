@@ -77,6 +77,8 @@ It also works with `build.sh` and `release.sh`, and together with the other opti
 
 ### The scripts
 
+Every script explains itself with `--help`.
+
 | Script | What it does |
 | --- | --- |
 | `all.sh` | Everything: find the version, check the patches, get the source, build |

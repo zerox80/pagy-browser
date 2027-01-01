@@ -5,6 +5,7 @@
 #   scripts/check-google.sh [release|fast] [seconds]
 #
 # PAGY_BROWSER=/usr/bin/chromium tests another browser, good for comparing.
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 [[ $# -lt 1 ]] || export PAGY_PROFILE="$1"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need python3 ss

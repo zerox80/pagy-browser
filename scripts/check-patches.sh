@@ -5,6 +5,7 @@
 #   scripts/check-patches.sh                 newest stable version
 #   scripts/check-patches.sh beta            newest version of a channel
 #   scripts/check-patches.sh 159.0.8154.112  exactly this version
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need git curl python3
 

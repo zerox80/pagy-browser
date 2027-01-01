@@ -3,6 +3,7 @@
 #
 #   scripts/apply-patches.sh            apply, replaces an older set
 #   scripts/apply-patches.sh --revert   restore the original Chromium files
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need git python3
 

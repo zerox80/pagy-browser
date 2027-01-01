@@ -13,6 +13,7 @@
 # A no is remembered too, then nothing is uploaded until you use --reset or
 # --github=name/repository. --reset forgets all saved answers first and works with
 # everything above, the build stays.
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 dry_run=0 yes=0 setup=0 reset=0 named=0 wanted="${PAGY_REPO:-}"
 for arg in "$@"; do
   case "$arg" in
@@ -22,7 +23,7 @@ for arg in "$@"; do
     --reset) reset=1 ;;
     --github) ;;
     --github=*) wanted="${arg#*=}" named=1 ;;
-    -*) echo "Unknown option $arg" >&2; exit 1 ;;
+    -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export PAGY_PROFILE="$arg" ;;
   esac
 done

@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
 # Compiles the browser. Needs a source tree from scripts/fetch-source.sh.
 #
-#   scripts/build.sh              release build, slow to compile, fast to use
-#   scripts/build.sh fast         without LTO and PGO, compiles a lot quicker
-#   scripts/build.sh fast --install  also install the result, with a menu entry,
-#                                 without this it asks at the end
-#   scripts/build.sh fast --github   also publish the result as a GitHub release
-#   scripts/build.sh fast --reset    forget all saved answers first, the build stays
-#   PAGY_JOBS=8 scripts/build.sh  limit the number of parallel jobs
+#   scripts/build.sh          release build, slow to compile, fast to use
+#   scripts/build.sh fast     without LTO and PGO, compiles a lot quicker
+#
+# Options, they work with both:
+#   --install                 also install the result, with a menu entry,
+#                             without this it asks at the end and remembers a no
+#   --github                  also publish the result as a GitHub release
+#   --github=name/repository  the same, but in this repository
+#   --reset                   forget all saved answers first, the build stays
+#
+# PAGY_JOBS=8 scripts/build.sh limits the number of parallel jobs.
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset=""
 for arg in "$@"; do
   case "$arg" in
     --install) install="$arg" ;;
     --github | --github=*) github="$arg" ;;
     --reset) reset="$arg" ;;
-    -*) echo "Unknown option $arg" >&2; exit 1 ;;
+    -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export PAGY_PROFILE="$arg" ;;
   esac
 done

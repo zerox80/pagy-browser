@@ -2,6 +2,7 @@
 # Packs a finished build into a tar.xz that runs on other Linux machines.
 #
 #   scripts/package.sh [release|fast]
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 if [[ $# -gt 0 ]]; then
   export PAGY_PROFILE="$1"
 fi

@@ -2,6 +2,7 @@
 # Starts the browser that was built. The profile is kept in ~/.config/pagy-browser.
 #
 #   scripts/run.sh [release|fast] [browser options]
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 case "${1:-}" in
   "" | -* | *://*) ;;
   *) export PAGY_PROFILE="$1"; shift ;;

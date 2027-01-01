@@ -2,6 +2,7 @@
 # Prints the newest Chromium version of a release channel (default: stable).
 #
 #   scripts/latest-version.sh [stable|beta|dev]
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need curl python3
 

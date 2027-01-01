@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Downloads depot_tools and the Chromium source.
 #
-#   scripts/fetch-source.sh              newest version of the channel
+#   scripts/fetch-source.sh                  newest version of the channel
 #   scripts/fetch-source.sh 159.0.8154.112   exactly this version
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need git curl python3 xz
 

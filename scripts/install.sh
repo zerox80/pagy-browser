@@ -4,6 +4,7 @@
 # build.sh and all.sh do the same after compiling if they get --install.
 #
 #   scripts/install.sh
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need tar xz sha256sum
 

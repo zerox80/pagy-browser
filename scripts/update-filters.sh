@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Gets the current filter list from the pagy-blocker repository.
 # It becomes part of the browser with the next scripts/build.sh.
+#
+#   scripts/update-filters.sh
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need curl python3
 

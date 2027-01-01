@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Compiles and runs our own unit tests. Much smaller than the
 # browser itself, but also needs the source tree.
+#
+#   scripts/test.sh [release|fast]   default is fast
+source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 export PAGY_PROFILE="${1:-fast}"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need_source
