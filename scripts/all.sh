@@ -3,11 +3,13 @@
 # Run it again later to update to the next Chromium version.
 #
 #   scripts/all.sh [release|fast]
+#   scripts/all.sh [release|fast] --install  also install it, with a menu entry
 #   scripts/all.sh [release|fast] --github   also publish it as a GitHub release
 #   scripts/all.sh [release|fast] --github=name/repository
-github=""
+github="" install=""
 for arg in "$@"; do
   case "$arg" in
+    --install) install="$arg" ;;
     --github | --github=*) github="$arg" ;;
     -*) echo "Unknown option $arg" >&2; exit 1 ;;
     *) export PAGY_PROFILE="$arg" ;;
@@ -21,4 +23,4 @@ version="${PAGY_VERSION:-$("$ROOT_DIR/scripts/latest-version.sh")}"
 # Takes seconds and saves a long download if the patches are not ready yet.
 "$ROOT_DIR/scripts/check-patches.sh" "$version"
 "$ROOT_DIR/scripts/fetch-source.sh" "$version"
-"$ROOT_DIR/scripts/build.sh" "$PROFILE" ${github:+--github}
+"$ROOT_DIR/scripts/build.sh" "$PROFILE" $install ${github:+--github}

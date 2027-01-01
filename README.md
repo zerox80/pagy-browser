@@ -28,17 +28,18 @@ Then start it:
 scripts/run.sh
 ```
 
-Or install it, with a menu entry and the command `pagy-browser`:
+Or build and install it right away, with a menu entry and the command `pagy-browser`:
 
 ```bash
-scripts/package.sh
-scripts/install.sh
+scripts/all.sh --install
 ```
 
 This needs no root, everything goes to `~/.local`.
 
-To update to the next Chromium version just run `scripts/all.sh` again.
-If you installed the browser, run `package.sh` and `install.sh` again after that too.
+To update to the next Chromium version just run the same command again.
+
+`--install` also works with `build.sh`.
+If you already have a finished build, `scripts/package.sh` and then `scripts/install.sh` are enough.
 
 ### Publish it as a GitHub release
 
@@ -74,7 +75,7 @@ For this [gh](https://cli.github.com) has to be installed and logged in (`gh aut
 | `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
 | `update-filters.sh` | Gets the current filter list from pagy-blocker |
 | `package.sh` | Packs the finished browser as `tar.xz` |
-| `install.sh` | Installs the package for your user, with a menu entry |
+| `install.sh` | Installs the package for your user, with a menu entry, same as `--install` |
 | `release.sh` | Packs the finished browser and uploads it as a GitHub release |
 
 You can change some things with variables:

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the newest package from scripts/package.sh for the current user,
 # with a menu entry and the command pagy-browser. Needs no root.
+# build.sh and all.sh do the same after compiling if they get --install.
 #
 #   scripts/install.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -14,7 +15,13 @@ archive="$(ls -t "$WORK_DIR"/pagy-browser-*-linux-"$(uname -m)".tar.xz 2>/dev/nu
 [[ -n "$archive" ]] || die "No package found, run scripts/package.sh first."
 (cd "$WORK_DIR" && sha256sum --quiet -c "$(basename "$archive").sha256") ||
   die "The package is damaged, run scripts/package.sh again."
-! pgrep -f "^$app_dir/chrome" >/dev/null || die "Pagy Browser is running, please close it first."
+
+is_running() { pgrep -f "^$app_dir/chrome" >/dev/null; }
+if is_running; then
+  [[ -t 0 ]] || die "Pagy Browser is running, please close it and run scripts/install.sh again."
+  log "Pagy Browser is running, please close it. Waiting for that ..."
+  while is_running; do sleep 1; done
+fi
 
 log "Installing $(basename "$archive" .tar.xz)"
 mkdir -p "$(dirname "$app_dir")" "$(dirname "$launcher")" "$data_dir/applications"

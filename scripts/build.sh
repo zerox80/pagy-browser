@@ -3,11 +3,13 @@
 #
 #   scripts/build.sh              release build, slow to compile, fast to use
 #   scripts/build.sh fast         without LTO and PGO, compiles a lot quicker
+#   scripts/build.sh fast --install  also install the result, with a menu entry
 #   scripts/build.sh fast --github   also publish the result as a GitHub release
 #   PAGY_JOBS=8 scripts/build.sh  limit the number of parallel jobs
-github=""
+github="" install=""
 for arg in "$@"; do
   case "$arg" in
+    --install) install="$arg" ;;
     --github | --github=*) github="$arg" ;;
     -*) echo "Unknown option $arg" >&2; exit 1 ;;
     *) export PAGY_PROFILE="$arg" ;;
@@ -29,4 +31,9 @@ generate_build_files
 log "Compiling, this takes hours the first time"
 compile chrome chrome_sandbox
 log "Done. Start it with: scripts/run.sh $PROFILE"
-[[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes
+if [[ -n "$github" ]]; then
+  "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes  # packs it, too
+elif [[ -n "$install" ]]; then
+  "$ROOT_DIR/scripts/package.sh" "$PROFILE"
+fi
+[[ -z "$install" ]] || "$ROOT_DIR/scripts/install.sh"
