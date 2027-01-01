@@ -5,9 +5,12 @@
 ! --- Ad-Shield ---------------------------------------------------------------
 ! Brings the ads back if a site notices an ad blocker. It loads them through its
 ! own servers, so the normal rules do not see them.
-! Seen on leagueofgraphs.com and u.gg.
+! Seen on leagueofgraphs.com, u.gg, winfuture.de and bz-berlin.de.
 ||html-load.cc^
 ||html-load.com^
+! The next host in the list of winfuture.de, bz-berlin.de and bild.de.
+||content-loader.com^
+||d82w3kwqtb025.cloudfront.net^
 ! If those are blocked it moves on to the next domain. The sites carry the list
 ! in their HTML, hidden as Base64. If ads come back, look for new ones there.
 ! u.gg:
@@ -53,6 +56,14 @@
 ! blockers, without an answer it starts Ad-Shield.
 ||ads.adthrive.com/abd/abd.js$redirect=noop.js
 ||ads.adthrive.com/sites/*/ads.min.js$redirect=googletag.js
+! Ad-Shield loader, on winfuture.de, bz-berlin.de and bild.de. The page checks
+! that it answers, otherwise it shows its ad blocker window or redirects.
+||html-load.com/sdk.js$redirect=adshield.js
+||html-load.com/loader.min.js$redirect=adshield.js
+||html-load.cc/sdk.js$redirect=adshield.js
+||html-load.cc/loader.min.js$redirect=adshield.js
+||content-loader.com/sdk.js$redirect=adshield.js
+||content-loader.com/loader.min.js$redirect=adshield.js
 ! The ads from Google.
 ||securepubads.g.doubleclick.net/tag/js/gpt.js$redirect=googletag.js
 ||www.googletagservices.com/tag/js/gpt.js$redirect=googletag.js

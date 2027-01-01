@@ -7,6 +7,7 @@ import("//testing/test.gni")
 action("filter_data") {
   script = "tools/compile_filters.py"
   inputs = [
+    "decoys/adshield.js",
     "decoys/analytics.js",
     "decoys/googletag.js",
     "decoys/noop.js",

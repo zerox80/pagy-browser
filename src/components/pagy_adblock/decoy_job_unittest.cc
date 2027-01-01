@@ -49,6 +49,11 @@ TEST(PagyDecoyTest, OnlyForListedScripts) {
       GURL("https://ads.adthrive.com/sites/649ee06b/ads.min.js?cb=17")));
   EXPECT_TRUE(
       FindDecoy(GURL("https://www.googletagmanager.com/gtag/js?id=G-1")));
+  EXPECT_TRUE(FindDecoy(GURL("https://html-load.com/sdk.js")));
+  EXPECT_TRUE(
+      FindDecoy(GURL("https://html-load.com/loader.min.js?x=1")));
+  EXPECT_TRUE(
+      FindDecoy(GURL("https://content-loader.com/loader.min.js")));
   EXPECT_FALSE(FindDecoy(GURL("https://ad.doubleclick.net/image.png")));
   EXPECT_FALSE(FindDecoy(GURL("https://html-load.cc/script/a.js")));
   EXPECT_FALSE(FindDecoy(GURL("https://news.example/?u=gpt.js")));
@@ -60,7 +65,10 @@ TEST(PagyDecoyTest, EveryDecoyReplacesABlockedRequest) {
        {kGpt, "https://ads.adthrive.com/abd/abd.js",
         "https://www.googletagservices.com/tag/js/gpt.js",
         "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
-        "https://www.google-analytics.com/analytics.js"}) {
+        "https://www.google-analytics.com/analytics.js",
+        "https://html-load.com/sdk.js",
+        "https://html-load.com/loader.min.js",
+        "https://content-loader.com/sdk.js"}) {
     EXPECT_TRUE(IsAdRequest(GURL(url), site)) << url;
   }
 }
@@ -102,6 +110,14 @@ TEST_F(PagyDecoyJobTest, AnswersLikeAServer) {
   std::string mime_type;
   request->GetMimeType(&mime_type);
   EXPECT_EQ("text/javascript", mime_type);
+}
+
+TEST_F(PagyDecoyJobTest, AdShieldLoaderAnswersTheCheck) {
+  auto request = Load("https://html-load.com/sdk.js");
+  EXPECT_EQ(net::OK, delegate_.request_status());
+  EXPECT_EQ(200, request->GetResponseCode());
+  EXPECT_NE(std::string::npos, delegate_.data_received().find("_as_req"));
+  EXPECT_NE(std::string::npos, delegate_.data_received().find("_as_res"));
 }
 
 TEST_F(PagyDecoyJobTest, AnswersHeadWithoutABody) {
