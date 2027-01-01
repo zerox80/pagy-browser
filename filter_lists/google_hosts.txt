@@ -1,0 +1,42 @@
+! Hosts run by Google. The browser itself never talks to them.
+! Websites you open are not affected, only requests the browser makes on its own
+! (updates, sync, suggestions, safe browsing, push, model downloads and so on).
+!
+! One host per line, subdomains are included.
+! google.<country> is recognised in code, so google.de and friends are not listed.
+! A bare top level domain such as "goog" covers everything below it.
+google
+goog
+android.com
+app-measurement.com
+appspot.com
+blogger.com
+chrome.com
+chromium.org
+crashlytics.com
+doubleclick.net
+firebaseio.com
+g.co
+ggpht.com
+gmail.com
+goo.gl
+google-analytics.com
+googleadservices.com
+googleapis.com
+googlemail.com
+googlesource.com
+googlesyndication.com
+googletagmanager.com
+googletagservices.com
+googleusercontent.com
+googlevideo.com
+googlezip.net
+gstatic.com
+gvt1.com
+gvt2.com
+gvt3.com
+recaptcha.net
+withgoogle.com
+youtube.com
+youtube-nocookie.com
+ytimg.com

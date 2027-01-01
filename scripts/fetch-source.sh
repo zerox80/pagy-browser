@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Downloads depot_tools and the Chromium source.
+#
+#   scripts/fetch-source.sh              newest version of the channel
+#   scripts/fetch-source.sh 159.0.8154.112   exactly this version
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+need git curl python3 xz
+
+version="${1:-${PAGY_VERSION:-}}"
+[[ -n "$version" ]] || version="$("$ROOT_DIR/scripts/latest-version.sh")"
+[[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "'$version' is not a Chromium version."
+log "Chromium $version"
+
+mkdir -p "$CHROMIUM_DIR"
+free_gb=$(( $(df -Pk "$WORK_DIR" | awk 'NR==2 {print $4}') / 1024 / 1024 ))
+if [[ ! -d "$SRC_DIR" && $free_gb -lt 100 ]]; then
+  warn "Only ${free_gb} GB free in $WORK_DIR. Source and build need about 100 GB."
+fi
+
+if [[ -d "$DEPOT_TOOLS_DIR/.git" ]]; then
+  log "Updating depot_tools"
+  git -C "$DEPOT_TOOLS_DIR" pull -q --ff-only || warn "Could not update depot_tools, using what is there."
+else
+  log "Downloading depot_tools"
+  git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS_DIR"
+fi
+use_depot_tools
+# DEPOT_TOOLS_UPDATE=0 also skips the bootstrap of the bundled python, so do it here.
+"$DEPOT_TOOLS_DIR/ensure_bootstrap" >/dev/null
+
+# "managed: False" keeps gclient from touching src itself, only the tag below decides.
+cat > "$CHROMIUM_DIR/.gclient" <<'GCLIENT'
+solutions = [
+  {
+    "name": "src",
+    "url": "https://chromium.googlesource.com/chromium/src.git",
+    "managed": False,
+    "custom_deps": {},
+    "custom_vars": {
+      "checkout_pgo_profiles": True,
+      "checkout_telemetry_dependencies": False,
+    },
+  },
+]
+GCLIENT
+
+# Take our changes out again, otherwise the version switch would hit conflicts.
+"$ROOT_DIR/scripts/apply-patches.sh" --revert
+
+if [[ ! -d "$SRC_DIR/.git" ]]; then
+  git init -q "$SRC_DIR"
+  git -C "$SRC_DIR" remote add origin https://chromium.googlesource.com/chromium/src.git
+fi
+log "Fetching source for $version"
+git -C "$SRC_DIR" fetch -q --depth 1 origin "refs/tags/$version:refs/tags/$version"
+git -C "$SRC_DIR" checkout -q --detach "refs/tags/$version"
+
+log "Fetching dependencies (this is the long part)"
+cd "$CHROMIUM_DIR"
+gclient sync --no-history --nohooks -D --force --reset
+log "Running hooks (compiler, sysroot, profiles)"
+gclient runhooks
+
+log "Source ready: $SRC_DIR"

@@ -1,0 +1,54 @@
+The browser itself never talks to Google.
+
+Chromium has dozens of services that phone home, and every release adds new ones.
+Instead of only chasing them one by one, requests to Google hosts are refused in
+the network service unless a website or the user opening a page caused them.
+This also covers services that did not exist when this patch was written.
+The push channel (GCM) uses raw sockets and is stopped separately.
+
+diff --git a/services/network/network_service_network_delegate.cc b/services/network/network_service_network_delegate.cc
+index 756e72f..ed1158b 100644
+--- a/services/network/network_service_network_delegate.cc
++++ b/services/network/network_service_network_delegate.cc
+@@ -123,6 +123,13 @@ int NetworkServiceNetworkDelegate::OnBeforeURLRequest(
+ 
+   MaybeTruncateReferrer(request, *effective_url);
+ 
++  // Pagy Browser: updates, sync, suggestions and all the other background
++  // services must not reach Google.
++  if (pagy_adblock::IsGoogleHost(effective_url->host()) &&
++      pagy_adblock::IsBrowserInternalRequest(*request)) {
++    return net::ERR_BLOCKED_BY_CLIENT;
++  }
++
+   // Runs for new requests and again for every redirect.
+   if (IsBlockedAd(*request, *effective_url,
+                   network_context_->cookie_manager()->cookie_settings(),
+diff --git a/services/network/proxy_resolving_socket_factory_mojo.cc b/services/network/proxy_resolving_socket_factory_mojo.cc
+index e0f6782..6c7cae8 100644
+--- a/services/network/proxy_resolving_socket_factory_mojo.cc
++++ b/services/network/proxy_resolving_socket_factory_mojo.cc
+@@ -6,6 +6,8 @@
+ 
+ #include <utility>
+ 
++#include "components/pagy_adblock/request_filter.h"
++#include "net/base/net_errors.h"
+ #include "net/url_request/url_request_context.h"
+ #include "services/network/proxy_resolving_client_socket.h"
+ #include "services/network/proxy_resolving_client_socket_factory.h"
+@@ -28,6 +30,14 @@ void ProxyResolvingSocketFactoryMojo::CreateProxyResolvingSocket(
+     mojo::PendingReceiver<mojom::ProxyResolvingSocket> receiver,
+     mojo::PendingRemote<mojom::SocketObserver> observer,
+     CreateProxyResolvingSocketCallback callback) {
++  // Pagy Browser: only browser services use these sockets, mainly GCM.
++  if (pagy_adblock::IsGoogleHost(url.host())) {
++    std::move(callback).Run(net::ERR_BLOCKED_BY_CLIENT, std::nullopt,
++                            std::nullopt, mojo::ScopedDataPipeConsumerHandle(),
++                            mojo::ScopedDataPipeProducerHandle());
++    return;
++  }
++
+   std::unique_ptr<net::StreamSocket> net_socket = factory_impl_.CreateSocket(
+       url, network_anonymization_key, options && options->use_tls);
+   auto socket = std::make_unique<ProxyResolvingSocketMojo>(

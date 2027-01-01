@@ -1,0 +1,49 @@
+# Copyright 2026 The Pagy Browser Authors
+# Use of this source code is governed by the MIT license in the LICENSE file.
+
+import("//testing/test.gni")
+
+static_library("pagy_extensions") {
+  sources = [
+    "install_page.cc",
+    "install_page.h",
+    "install_page_resources.h",
+    "preferences.cc",
+    "preferences.h",
+  ]
+  public_deps = [
+    "//base",
+    "//content/public/browser",
+    "//url",
+  ]
+  deps = [
+    "//components/bookmarks/browser",
+    "//components/bookmarks/common",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//content/public/common",
+  ]
+}
+
+test("pagy_extensions_unittests") {
+  sources = [
+    "install_page_unittest.cc",
+    "preferences_unittest.cc",
+  ]
+  deps = [
+    ":pagy_extensions",
+    "//base",
+    "//base/test:test_support",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/common",
+    "//components/bookmarks/test",
+    "//components/pref_registry",
+    "//components/sync_preferences:test_support",
+    # Loads the texts that the bookmark model needs for its folders.
+    "//components/test:run_all_unittests",
+    "//testing/gtest",
+    "//url",
+  ]
+  data_deps = [ "//components:components_tests_pak" ]
+}

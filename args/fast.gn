@@ -1,0 +1,27 @@
+# Quick build for trying things out: no LTO, no PGO.
+is_official_build = false
+is_debug = false
+dcheck_always_on = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+
+# No Google: no API keys, no experiments, no Reporting API uploads.
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+use_official_google_api_keys = false
+disable_fieldtrial_testing_config = true
+enable_reporting = false
+enable_remoting = false
+enable_hangout_services_extension = false
+
+# H.264 and AAC, otherwise a lot of videos do not play.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# A new compiler warning must not stop the build of a new version.
+treat_warnings_as_errors = false
+
+# Only for debugging graphics drivers, but some of the slowest files to compile.
+dawn_enable_vulkan_validation_layers = false

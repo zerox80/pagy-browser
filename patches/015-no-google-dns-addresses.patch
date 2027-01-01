@@ -1,0 +1,42 @@
+Replaces the public Google DNS addresses used to find the local network route.
+
+No packet is sent to them, but they have no business being here either.
+The new ones belong to Quad9.
+
+diff --git a/net/dns/host_resolver_manager.cc b/net/dns/host_resolver_manager.cc
+index f848fce..c6dcffe 100644
+--- a/net/dns/host_resolver_manager.cc
++++ b/net/dns/host_resolver_manager.cc
+@@ -156,10 +156,10 @@ const size_t kMaxHostLength = 4096;
+ // cached.
+ const int kIPv6ProbePeriodMs = 1000;
+ 
+-// Google DNS address used for IPv6 probes.
+-const uint8_t kIPv6ProbeAddress[] = {0x20, 0x01, 0x48, 0x60, 0x48, 0x60,
++// Quad9 DNS address (2620:fe::fe) used for IPv6 probes.
++const uint8_t kIPv6ProbeAddress[] = {0x26, 0x20, 0x00, 0xfe, 0x00, 0x00,
+                                      0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+-                                     0x00, 0x00, 0x88, 0x88};
++                                     0x00, 0x00, 0x00, 0xfe};
+ 
+ // True if |hostname| ends with either ".local" or ".local.".
+ bool ResemblesMulticastDNSName(std::string_view hostname) {
+diff --git a/services/network/proxy_auto_config_library.cc b/services/network/proxy_auto_config_library.cc
+index 8bd1625..8c3203b 100644
+--- a/services/network/proxy_auto_config_library.cc
++++ b/services/network/proxy_auto_config_library.cc
+@@ -89,10 +89,10 @@ int MyIpAddressImpl::DoConnectSocketsPublicInternetRoutes() {
+   DCHECK(!done_);
+ 
+   next_state_ = State::kTestResolvingHostname;
+-  // 8.8.8.8 and 2001:4860:4860::8888 are Google DNS.
+-  return DoConnectSockets({net::IPAddress(8, 8, 8, 8),
+-                           net::IPAddress(0x20, 0x01, 0x48, 0x60, 0x48, 0x60, 0,
+-                                          0, 0, 0, 0, 0, 0, 0, 0x88, 0x88)});
++  // 9.9.9.9 and 2620:fe::fe are Quad9 DNS.
++  return DoConnectSockets({net::IPAddress(9, 9, 9, 9),
++                           net::IPAddress(0x26, 0x20, 0x00, 0xfe, 0, 0, 0, 0, 0,
++                                          0, 0, 0, 0, 0, 0, 0xfe)});
+ }
+ 
+ int MyIpAddressImpl::DoTestResolvingHostname() {

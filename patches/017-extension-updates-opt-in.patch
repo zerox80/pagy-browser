@@ -1,0 +1,152 @@
+Lets the user switch on automatic updates of extensions.
+
+They are off by default, because the browser has to ask Google on its own.
+The switch is on chrome://add-extension.
+Of the two ways Chromium has to ask, this uses the one that tells less: IDs and
+versions, but no usage pings and nothing about the hardware.
+
+diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
+index 10168a2..7c79418 100644
+--- a/chrome/browser/extensions/BUILD.gn
++++ b/chrome/browser/extensions/BUILD.gn
+@@ -603,6 +603,7 @@ source_set("extensions") {
+     "//components/infobars/core",
+     "//components/no_state_prefetch/browser",
+     "//components/performance_manager",
++    "//components/pagy_extensions",
+     "//components/policy/core/browser",
+     "//components/policy/core/common",
+     "//components/pref_registry",
+diff --git a/chrome/browser/extensions/updater/chrome_extension_downloader_factory.cc b/chrome/browser/extensions/updater/chrome_extension_downloader_factory.cc
+index fc052a6..b41a962 100644
+--- a/chrome/browser/extensions/updater/chrome_extension_downloader_factory.cc
++++ b/chrome/browser/extensions/updater/chrome_extension_downloader_factory.cc
+@@ -53,7 +53,7 @@ ChromeExtensionDownloaderFactory::CreateForURLLoaderFactory(
+     manifest_query_params += "&testrequest=1";
+   }
+   downloader->set_manifest_query_params(manifest_query_params);
+-  downloader->set_ping_enabled_domain("google.com");
++  // Pagy Browser: no usage pings, so no set_ping_enabled_domain().
+   return downloader;
+ }
+ 
+diff --git a/chrome/browser/extensions/updater/extension_updater.cc b/chrome/browser/extensions/updater/extension_updater.cc
+index fd6684c..0caa9a5 100644
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -32,6 +32,7 @@
+ #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+ #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "components/pagy_extensions/preferences.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/update_client/update_query_params.h"
+ #include "content/public/browser/browser_context.h"
+@@ -230,6 +231,11 @@ void ExtensionUpdater::Start() {
+   CHECK(!weak_ptr_factory_.HasWeakPtrs(), base::NotFatalUntil::M161);
+   CHECK(registry_, base::NotFatalUntil::M161);
+   alive_ = true;
++  update_setting_registrar_.Init(prefs_);
++  update_setting_registrar_.Add(
++      pagy_extensions::kUpdateExtensions,
++      base::BindRepeating(&ExtensionUpdater::CheckSoon,
++                          base::Unretained(this)));
+   // Check soon, and set up the first delayed check.
+   if (!g_skip_scheduled_checks_for_tests) {
+     CheckSoon();
+@@ -239,6 +245,7 @@ void ExtensionUpdater::Start() {
+ 
+ void ExtensionUpdater::Stop() {
+   weak_ptr_factory_.InvalidateWeakPtrs();
++  update_setting_registrar_.Reset();
+   alive_ = false;
+   extension_prefs_ = nullptr;
+   prefs_ = nullptr;
+@@ -448,6 +455,15 @@ void ExtensionUpdater::CheckNow(CheckParams params) {
+   CHECK(alive_);
+   CHECK(pending_extension_manager_);
+ 
++  // Pagy Browser: do not ask Google unless the user wants that.
++  if (!pagy_extensions::AreUpdatesEnabled(*prefs_)) {
++    will_check_soon_ = false;
++    if (params.callback) {
++      std::move(params.callback).Run();
++    }
++    return;
++  }
++
+   int request_id = next_request_id_++;
+   VLOG(2) << "Starting update check " << request_id;
+ 
+@@ -800,11 +816,8 @@ bool ExtensionUpdater::CanUseUpdateService(
+     return false;
+   }
+ 
+-  // UpdateService can only update extensions from the store. If `update_url`
+-  // is empty, we default to checking from the store.
+-  GURL update_url = GetEffectiveUpdateURL(*extension);
+-  return update_url.is_empty() ||
+-         extension_urls::IsWebstoreUpdateUrl(update_url);
++  // Pagy Browser: UpdateService tells Google more than ExtensionDownloader.
++  return false;
+ }
+ 
+ void ExtensionUpdater::InstallCRXFile(FetchedCRXFile crx_file) {
+diff --git a/chrome/browser/extensions/updater/extension_updater.h b/chrome/browser/extensions/updater/extension_updater.h
+index c5cb7f1..ceecdf8 100644
+--- a/chrome/browser/extensions/updater/extension_updater.h
++++ b/chrome/browser/extensions/updater/extension_updater.h
+@@ -22,6 +22,7 @@
+ #include "base/time/time.h"
+ #include "base/unguessable_token.h"
+ #include "components/keyed_service/core/keyed_service.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "extensions/browser/extension_registry_observer.h"
+ #include "extensions/browser/extension_system.h"
+ #include "extensions/browser/update_observer.h"
+@@ -405,6 +406,8 @@ class ExtensionUpdater : public KeyedService,
+ 
+   raw_ptr<ExtensionPrefs> extension_prefs_ = nullptr;
+   raw_ptr<PrefService> prefs_ = nullptr;
++  // Pagy Browser: checks right away when the user switches updates on.
++  PrefChangeRegistrar update_setting_registrar_;
+   raw_ptr<Profile> profile_ = nullptr;
+ 
+   raw_ptr<ExtensionRegistry> registry_ = nullptr;
+diff --git a/extensions/browser/updater/extension_downloader.cc b/extensions/browser/updater/extension_downloader.cc
+index 765a971..5439f29 100644
+--- a/extensions/browser/updater/extension_downloader.cc
++++ b/extensions/browser/updater/extension_downloader.cc
+@@ -437,7 +437,11 @@ bool ExtensionDownloader::AddExtensionData(ExtensionDownloaderTask task) {
+ void ExtensionDownloader::StartUpdateCheck(
+     std::unique_ptr<ManifestFetchData> fetch_data) {
+   const ExtensionIdSet extension_ids = fetch_data->GetExtensionIds();
+-  if (!ExtensionsBrowserClient::Get()->IsBackgroundUpdateAllowed()) {
++  // Pagy Browser: this is for updates the user has switched on, the switch for
++  // all other background requests does not apply.
++  constexpr bool kFollowBackgroundSwitch = false;
++  if (kFollowBackgroundSwitch &&
++      !ExtensionsBrowserClient::Get()->IsBackgroundUpdateAllowed()) {
+     NotifyExtensionsDownloadStageChanged(
+         extension_ids, ExtensionDownloaderDelegate::Stage::FINISHED);
+     NotifyExtensionsDownloadFailed(
+@@ -551,6 +555,9 @@ void ExtensionDownloader::CreateManifestLoader() {
+             "%s-%s", UpdateQueryParams::GetProdIdString(UpdateQueryParams::CRX),
+             UpdateQueryParams::GetProdVersion().c_str()));
+     resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
++    // Pagy Browser: requests to Google without an initiator are blocked.
++    resource_request->request_initiator =
++        url::Origin::Create(active_request->full_url());
+   } else {
+     // Non-webstore sources may require HTTP auth.
+     resource_request->credentials_mode =
+@@ -1190,6 +1197,9 @@ void ExtensionDownloader::CreateExtensionLoader() {
+   extension_loader_resource_request_ =
+       std::make_unique<network::ResourceRequest>();
+   extension_loader_resource_request_->url = fetch->url;
++  // Pagy Browser: requests to Google without an initiator are blocked.
++  extension_loader_resource_request_->request_initiator =
++      url::Origin::Create(fetch->url);
+ 
+   int load_flags = net::LOAD_DISABLE_CACHE;
+   bool is_secure = fetch->url.SchemeIsCryptographic();

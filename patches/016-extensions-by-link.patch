@@ -1,0 +1,163 @@
+Installs extensions from the Chrome Web Store by their link.
+
+The button in the store does not work here, because it needs background requests
+to Google.
+chrome://add-extension downloads the package after a click instead.
+Only this page can do that, and only with packages the store has signed.
+Every profile gets a bookmark to the page once.
+
+diff --git a/chrome/browser/bookmarks/BUILD.gn b/chrome/browser/bookmarks/BUILD.gn
+index d20eaa9..ddee2f9 100644
+--- a/chrome/browser/bookmarks/BUILD.gn
++++ b/chrome/browser/bookmarks/BUILD.gn
+@@ -79,6 +79,7 @@ source_set("impl") {
+     "//components/favicon_base",
+     "//components/history/core/browser",
+     "//components/os_crypt/async/browser",
++    "//components/pagy_extensions",
+     "//components/policy:generated",
+     "//components/pref_registry",
+     "//components/prefs",
+diff --git a/chrome/browser/bookmarks/bookmark_model_factory.cc b/chrome/browser/bookmarks/bookmark_model_factory.cc
+index 290423a..61c6310 100644
+--- a/chrome/browser/bookmarks/bookmark_model_factory.cc
++++ b/chrome/browser/bookmarks/bookmark_model_factory.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/undo/bookmark_undo_service_factory.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+ #include "components/bookmarks/browser/bookmark_utils.h"
++#include "components/pagy_extensions/preferences.h"
+ #include "components/sync_bookmarks/bookmark_sync_service.h"
+ #include "components/undo/bookmark_undo_service.h"
+ 
+@@ -33,6 +34,7 @@ std::unique_ptr<KeyedService> BuildBookmarkModel(
+   bookmark_model->Load(profile->GetPath());
+   BookmarkUndoServiceFactory::GetForProfile(profile)
+       ->StartObservingBookmarkModel(bookmark_model.get());
++  pagy_extensions::AddDefaultBookmark(*bookmark_model, *profile->GetPrefs());
+   return bookmark_model;
+ }
+ 
+diff --git a/chrome/browser/download/BUILD.gn b/chrome/browser/download/BUILD.gn
+index 8f85296..a46b47f 100644
+--- a/chrome/browser/download/BUILD.gn
++++ b/chrome/browser/download/BUILD.gn
+@@ -184,6 +184,7 @@ source_set("impl") {
+ 
+   deps = [
+     ":status_text_builder_utils",
++    "//components/pagy_extensions",
+     "//chrome/browser:browser_process",
+     "//chrome/browser:primitives",
+     "//chrome/browser/actor",
+diff --git a/chrome/browser/download/chrome_download_manager_delegate.cc b/chrome/browser/download/chrome_download_manager_delegate.cc
+index d652fd1..8cdfb15 100644
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -146,11 +146,14 @@
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+ #include "chrome/browser/extensions/api/downloads/downloads_api.h"
++#include "components/pagy_extensions/install_page.h"
++#include "extensions/browser/crx_file_info.h"
+ #include "extensions/browser/crx_installer.h"
+ #include "extensions/browser/extension_util.h"
+ #include "extensions/browser/webstore_installer.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/user_script.h"
++#include "extensions/common/verifier_formats.h"
+ #endif
+ 
+ #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
+@@ -1212,7 +1215,10 @@ bool ChromeDownloadManagerDelegate::ShouldOpenDownload(
+     scoped_refptr<CrxInstaller> installer(
+         download_crx_util::CreateCrxInstaller(profile_, *item));
+ 
+-    if (download_crx_util::OffStoreInstallAllowedByPrefs(profile_, *item)) {
++    const bool from_install_page = pagy_extensions::IsInstallPageDownload(
++        item->GetRequestInitiator(), item->GetOriginalUrl());
++    if (from_install_page ||
++        download_crx_util::OffStoreInstallAllowedByPrefs(profile_, *item)) {
+       installer->set_off_store_install_allow_reason(
+           CrxInstaller::OffStoreInstallAllowedBecausePref);
+     }
+@@ -1224,7 +1230,14 @@ bool ChromeDownloadManagerDelegate::ShouldOpenDownload(
+         &ChromeDownloadManagerDelegate::OnInstallerDone,
+         weak_ptr_factory_.GetWeakPtr(), token, std::move(callback)));
+ 
+-    installer->InstallCrx(item->GetFullPath());
++    if (from_install_page) {
++      // Pagy Browser: has to be signed by the Chrome Web Store.
++      installer->InstallCrxFile(extensions::CRXFileInfo(
++          item->GetFullPath(), extensions::GetWebstoreVerifierFormat(
++                                   /*test_publisher_enabled=*/false)));
++    } else {
++      installer->InstallCrx(item->GetFullPath());
++    }
+ 
+     // The status text and percent complete indicator will change now
+     // that we are installing a CRX.  Update observers so that they pick
+diff --git a/chrome/browser/profiles/BUILD.gn b/chrome/browser/profiles/BUILD.gn
+index b4ba276..d8a23f4 100644
+--- a/chrome/browser/profiles/BUILD.gn
++++ b/chrome/browser/profiles/BUILD.gn
+@@ -692,6 +692,7 @@ source_set("profile_util_impl") {
+     "//components/embedder_support:user_agent",
+     "//components/enterprise/common/proto:connectors_proto",
+     "//components/keyed_service/content",
++    "//components/pagy_extensions",
+     "//components/policy/core/browser",
+     "//components/policy/core/common",
+     "//components/pref_registry",
+diff --git a/chrome/browser/profiles/pref_service_builder_utils.cc b/chrome/browser/profiles/pref_service_builder_utils.cc
+index 9e2b997..2438cb6 100644
+--- a/chrome/browser/profiles/pref_service_builder_utils.cc
++++ b/chrome/browser/profiles/pref_service_builder_utils.cc
+@@ -32,6 +32,7 @@
+ #include "components/keyed_service/content/browser_context_dependency_manager.h"
+ #include "components/keyed_service/core/simple_dependency_manager.h"
+ #include "components/keyed_service/core/simple_keyed_service_factory.h"
++#include "components/pagy_extensions/preferences.h"
+ #include "components/password_manager/core/common/password_manager_pref_names.h"
+ #include "components/policy/core/common/cloud/cloud_policy_manager.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+@@ -104,6 +105,7 @@ void RegisterProfilePrefs(bool is_signin_profile,
+       prefs::kNetworkPredictionOptions,
+       base::Value(
+           static_cast<int>(prefetch::NetworkPredictionOptions::kDisabled)));
++  pagy_extensions::RegisterProfilePrefs(pref_registry);
+ }
+ 
+ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefService(
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+index c56b156..2949e55 100644
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -47,6 +47,7 @@ source_set("configs") {
+     ":ntp_tiles_internals_ui",
+     ":signin_internals_ui",
+     ":webui",
++    "//components/pagy_extensions",
+     "//chrome/browser/actor/ui:actor_overlay",
+     "//chrome/browser/browser_actuator/internals",
+     "//chrome/browser/contextual_tasks:ui",
+diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+index 4503ab6..491a614 100644
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -63,6 +63,7 @@
+ #include "components/safe_browsing/buildflags.h"
+ #include "components/security_interstitials/content/connection_help_ui.h"
+ #include "components/security_interstitials/content/known_interception_disclosure_ui.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/webui/user_actions/user_actions_ui.h"
+ #include "content/public/browser/webui_config_map.h"
+ #include "extensions/buildflags/buildflags.h"
+@@ -270,6 +271,7 @@ void RegisterChromeWebUIConfigs() {
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
+   auto& map = content::WebUIConfigMap::GetInstance();
++  map.AddWebUIConfig(std::make_unique<pagy_extensions::InstallPageUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AccessibilityUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AutofillInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BluetoothInternalsUIConfig>());

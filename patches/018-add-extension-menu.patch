@@ -1,0 +1,201 @@
+Links chrome://add-extension from the menu and from chrome://extensions.
+
+The menu entry under "Extensions" used to open the Chrome Web Store, which cannot
+install anything here.
+Like chrome://extensions, the page always opens in a normal window.
+
+diff --git a/chrome/browser/resources/extensions/sidebar.html.ts b/chrome/browser/resources/extensions/sidebar.html.ts
+index 095bbc0..a36bf04 100644
+--- a/chrome/browser/resources/extensions/sidebar.html.ts
++++ b/chrome/browser/resources/extensions/sidebar.html.ts
+@@ -45,6 +45,11 @@ export function getHtml(this: ExtensionsSidebarElement) {
+     <cr-ripple></cr-ripple>
+   </a>
+ </cr-menu-selector>
++<a class="cr-nav-menu-item" id="addExtension" href="chrome://add-extension/">
++  <cr-icon icon="cr:add"></cr-icon>
++  $i18n{addExtension}
++  <cr-ripple></cr-ripple>
++</a>
+ <div class="separator" ?hidden="${!this.showDeveloperPromo_()}"></div>
+ ${this.showDeveloperPromo_() ? html`
+   <div class="cr-nav-menu-item">
+diff --git a/chrome/browser/resources/extensions/sidebar.ts b/chrome/browser/resources/extensions/sidebar.ts
+index dee2b27..1d6d061 100644
+--- a/chrome/browser/resources/extensions/sidebar.ts
++++ b/chrome/browser/resources/extensions/sidebar.ts
+@@ -4,6 +4,7 @@
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+ import 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+ import 'chrome://resources/cr_elements/cr_ripple/cr_ripple.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import './icons.html.js';
+ 
+ import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index 8efc130..608c7b1 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -1032,6 +1032,7 @@ source_set("incognito_allowed_url") {
+   deps = [
+     "//chrome/browser/signin:signin_promo",
+     "//chrome/common",
++    "//components/pagy_extensions",
+     "//components/password_manager/content/common",
+     "//components/signin/public/base",
+     "//url",
+diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
+index 66af63a..8b0f744 100644
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -217,6 +217,7 @@
+ #include "components/multistep_filter/core/features.h"
+ #include "components/omnibox/browser/omnibox_field_trial.h"
+ #include "components/omnibox/browser/vector_icons.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/password_manager/core/browser/manage_passwords_referrer.h"
+ #include "components/policy/core/common/policy_pref_names.h"
+ #include "components/prefs/pref_member.h"
+@@ -1982,10 +1983,8 @@ void BrowserActions::InitializeChromeMenuActions() {
+               },
+               bwi))
+           .SetActionId(kActionExtensionsSubmenuVisitChromeWebStore)
+-          .SetText(l10n_util::GetStringUTF16(
+-              IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM))
+-          .SetTooltipText(l10n_util::GetStringUTF16(
+-              IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM))
++          .SetText(pagy_extensions::kInstallPageTitle)
++          .SetTooltipText(pagy_extensions::kInstallPageTitle)
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+           .SetImage(ui::ImageModel::FromVectorIcon(
+               vector_icons::kGoogleChromeWebstoreIcon, ui::kColorIcon))
+diff --git a/chrome/browser/ui/chrome_pages.cc b/chrome/browser/ui/chrome_pages.cc
+index ce0f03d..1164bee 100644
+--- a/chrome/browser/ui/chrome_pages.cc
++++ b/chrome/browser/ui/chrome_pages.cc
+@@ -56,6 +56,7 @@
+ #include "components/bookmarks/browser/bookmark_node.h"
+ #include "components/commerce/core/commerce_constants.h"
+ #include "components/data_sharing/public/features.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/password_manager/core/common/password_manager_features.h"
+ #include "components/privacy_sandbox/privacy_sandbox_features.h"
+ #include "components/safe_browsing/core/common/safe_browsing_settings_metrics.h"
+@@ -631,9 +632,9 @@ void ShowSearchEngineSettings(BrowserWindowInterface* browser) {
+ 
+ void ShowWebStore(BrowserWindowInterface* browser,
+                   std::string_view utm_source_value) {
+-  GURL webstore_url = extension_urls::GetNewWebstoreLaunchURL();
++  // Pagy Browser: the store cannot install extensions here, our page can.
+   ShowSingletonTabIgnorePathOverwriteNTP(
+-      browser, extension_urls::AppendUtmSource(webstore_url, utm_source_value));
++      browser, GURL(pagy_extensions::kInstallPageUrl));
+ }
+ 
+ void ShowPrivacySandboxSettings(BrowserWindowInterface* browser) {
+diff --git a/chrome/browser/ui/incognito_allowed_url.cc b/chrome/browser/ui/incognito_allowed_url.cc
+index 90cbf26..6d9c739 100644
+--- a/chrome/browser/ui/incognito_allowed_url.cc
++++ b/chrome/browser/ui/incognito_allowed_url.cc
+@@ -10,6 +10,7 @@
+ #include "build/build_config.h"
+ #include "chrome/browser/signin/signin_promo.h"
+ #include "chrome/common/webui_url_constants.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/password_manager/content/common/web_ui_constants.h"
+ #include "components/signin/public/base/signin_metrics.h"
+ #include "url/gurl.h"
+@@ -51,6 +52,7 @@ bool IsHostAllowedInIncognito(const GURL& url) {
+          host != chrome::kChromeUIHelpHost &&
+          host != chrome::kChromeUIHistoryHost &&
+          host != chrome::kChromeUIExtensionsHost &&
++         host != pagy_extensions::kInstallPageHost &&
+          host != password_manager::kChromeUIPasswordManagerHost;
+ }
+ 
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+index 8a1d52f..19d15fc 100644
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -125,6 +125,7 @@
+ #include "components/feature_engagement/public/feature_constants.h"
+ #include "components/lens/lens_features.h"
+ #include "components/omnibox/browser/vector_icons.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/password_manager/content/common/web_ui_constants.h"
+ #include "components/password_manager/core/common/password_manager_features.h"
+ #include "components/password_manager/core/common/password_manager_pref_names.h"
+@@ -1031,8 +1032,8 @@ void SkillsAndExtensionsMenuModel::Build() {
+   SetElementIdentifierAt(GetIndexOfCommandId(IDC_MANAGE_SKILLS).value(),
+                          kManageSkillsMenuItem);
+   AddSeparator(ui::NORMAL_SEPARATOR);
+-  AddItemWithStringId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
+-                      IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM);
++  AddItem(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
++          pagy_extensions::kInstallPageTitle);
+   SetElementIdentifierAt(
+       GetIndexOfCommandId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE)
+           .value(),
+@@ -1192,8 +1193,8 @@ void ExtensionsMenuModel::Build(BrowserWindowInterface* browser) {
+   SetElementIdentifierAt(
+       GetIndexOfCommandId(IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS).value(),
+       kManageExtensionsMenuItem);
+-  AddItemWithStringId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
+-                      IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM);
++  AddItem(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
++          pagy_extensions::kInstallPageTitle);
+   SetElementIdentifierAt(
+       GetIndexOfCommandId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE)
+           .value(),
+diff --git a/chrome/browser/ui/webui/extensions/BUILD.gn b/chrome/browser/ui/webui/extensions/BUILD.gn
+index e10ccc0..0a59172 100644
+--- a/chrome/browser/ui/webui/extensions/BUILD.gn
++++ b/chrome/browser/ui/webui/extensions/BUILD.gn
+@@ -61,6 +61,7 @@ if (enable_extensions_core) {
+       "//components/feature_engagement/public",
+       "//components/feature_engagement/public:feature_constants",
+       "//components/google/core/common",
++      "//components/pagy_extensions",
+       "//components/pref_registry",
+       "//components/prefs",
+       "//components/strings",
+diff --git a/chrome/browser/ui/webui/extensions/extensions_ui.cc b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+index 94c66bc..22f1228 100644
+--- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+@@ -12,6 +12,7 @@
+ #include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/metrics/field_trial_params.h"
++#include "base/strings/strcat.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/time/time.h"
+@@ -39,6 +40,7 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "components/favicon_base/favicon_url_parser.h"
+ #include "components/google/core/common/google_util.h"
++#include "components/pagy_extensions/install_page.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/strings/grit/components_strings.h"
+@@ -124,7 +126,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
+       {"clearSearch", IDS_CLEAR_SEARCH},
+       {"sidebarExtensions", IDS_EXTENSIONS_SIDEBAR_EXTENSIONS},
+       {"appsTitle", IDS_EXTENSIONS_APPS_TITLE},
+-      {"noExtensionsOrApps", IDS_EXTENSIONS_NO_INSTALLED_ITEMS},
+       {"noDescription", IDS_EXTENSIONS_NO_DESCRIPTION},
+       {"viewInStore", IDS_EXTENSIONS_ITEM_CHROME_WEB_STORE},
+       {"extensionWebsite", IDS_EXTENSIONS_ITEM_EXTENSION_WEBSITE},
+@@ -463,6 +464,11 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
+                              .spec()));
+   source->AddString("enhancedSafeBrowsingWarningHelpUrl",
+                     chrome::kCwsEnhancedSafeBrowsingLearnMoreURL);
++  source->AddString("addExtension", pagy_extensions::kInstallPageTitle);
++  source->AddString("noExtensionsOrApps",
++                    base::StrCat({u"<a href=\"chrome://add-extension/\">",
++                                  pagy_extensions::kInstallPageTitle,
++                                  u"</a>"}));
+   source->AddString(
+       "getMoreExtensionsUrl",
+       base::ASCIIToUTF16(

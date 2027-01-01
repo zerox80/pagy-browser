@@ -1,0 +1,24 @@
+Never sends the X-Client-Data header.
+
+Chromium adds it to requests for Google websites, it describes the active
+experiments of this installation.
+
+diff --git a/components/variations/net/variations_http_headers.cc b/components/variations/net/variations_http_headers.cc
+index 5d35d51..982b961 100644
+--- a/components/variations/net/variations_http_headers.cc
++++ b/components/variations/net/variations_http_headers.cc
+@@ -132,8 +132,13 @@ bool ShouldAppendVariationsHeader(const GURL& url, InIncognito incognito) {
+   //         exactly www.googleadservices.com or
+   //         international TLD domains *.google.<TLD> or *.youtube.<TLD>.
+   // 2. Only transmit for non-Incognito profiles.
++  //
++  // Pagy Browser: nobody gets the header. The lookup stays, its result is also
++  // used for metrics that never leave the computer.
++  constexpr bool kSendVariationsHeader = false;
+   return incognito == InIncognito::kNo &&
+-         GetUrlValidationResult(url) == URLValidationResult::kShouldAppend;
++         GetUrlValidationResult(url) == URLValidationResult::kShouldAppend &&
++         kSendVariationsHeader;
+ }
+ 
+ // Returns non-empty `std::string` if `variations_headers` has a header value

@@ -1,0 +1,184 @@
+# Pagy Browser
+
+A browser based on Chromium with a built-in ad blocker.
+The filter list comes from [pagy-blocker](https://github.com/zerox80/pagy-blocker), but the blocker is not an extension, it sits right in the network part of the browser.
+The browser also never talks to Google on its own.
+
+There is no Chromium code in this repo, only patches, the code of the blocker and scripts.
+With that anyone can build the browser, always from the newest Chromium version.
+
+## Build it yourself
+
+You need Linux (x64), about 100 GB of free space, ideally 16 GB RAM or more, and some time.
+The first build takes several hours.
+
+These have to be installed: `git`, `curl`, `python3`, `xz`, `gperf`, `bison`, `flex` and `pkg-config`.
+Chromium brings its own compiler and most of the libraries.
+On Debian and Ubuntu you can run `build/chromium/src/build/install-build-deps.sh` after the download, it installs the rest.
+
+Everything in one step:
+
+```bash
+scripts/all.sh
+```
+
+Then start it:
+
+```bash
+scripts/run.sh
+```
+
+Or install it, with a menu entry and the command `pagy-browser`:
+
+```bash
+scripts/package.sh
+scripts/install.sh
+```
+
+This needs no root, everything goes to `~/.local`.
+
+To update to the next Chromium version just run `scripts/all.sh` again.
+If you installed the browser, run `package.sh` and `install.sh` again after that too.
+
+### Publish it as a GitHub release
+
+```bash
+scripts/all.sh --github
+```
+
+This builds the browser and then uploads it as a release.
+The release is always named after the Chromium version inside, for example `v159.0.8154.112`.
+If you build the same version again it becomes `v159.0.8154.112-2`.
+
+The repo is the one this folder belongs to.
+If there is none yet, the script asks for it before building and remembers the answer.
+You can also pass it directly with `--github=name/repo`.
+For this [gh](https://cli.github.com) has to be installed and logged in (`gh auth login`), and the repo needs at least one commit.
+
+`--github` also works with `build.sh`.
+`scripts/release.sh` uploads a build that is already finished, with `--dry-run` you only see what would be published.
+
+### The scripts
+
+| Script | What it does |
+| --- | --- |
+| `all.sh` | Everything: find the version, check the patches, get the source, build |
+| `latest-version.sh` | Shows the newest version (`stable`, `beta` or `dev`) |
+| `check-patches.sh` | Checks in seconds if the patches fit a version, without the whole source |
+| `fetch-source.sh` | Downloads Chromium, also a specific version |
+| `apply-patches.sh` | Applies the patches, `--revert` removes them again |
+| `build.sh` | Builds the browser, `build.sh fast` is a lot quicker but the result is a bit slower |
+| `test.sh` | Builds and runs only the tests of this repo |
+| `run.sh` | Starts the browser you built |
+| `check-google.sh` | Starts the browser with an empty profile and shows if anything goes to Google |
+| `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
+| `update-filters.sh` | Gets the current filter list from pagy-blocker |
+| `package.sh` | Packs the finished browser as `tar.xz` |
+| `install.sh` | Installs the package for your user, with a menu entry |
+| `release.sh` | Packs the finished browser and uploads it as a GitHub release |
+
+You can change some things with variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `PAGY_WORK_DIR` | Folder for the source and the build, default is `build/` |
+| `PAGY_CHANNEL` | `stable`, `beta` or `dev` |
+| `PAGY_VERSION` | A fixed version instead of the newest one |
+| `PAGY_JOBS` | Number of parallel jobs, lower it if you run out of memory |
+| `PAGY_CCACHE` | `1` forces ccache, `0` turns it off |
+
+On my Ryzen 5 5600 with 32 GB RAM the first build with `fast` took around three hours.
+
+Chromium's code style checks are turned off, that saves about 8 % of the time and changes nothing in the browser.
+
+### Building again
+
+From the second time on, only what changed gets compiled.
+The scripts make sure that unchanged files keep their timestamps, even when the patches are removed and applied again.
+
+If `ccache` is installed before you build a profile for the first time, it gets used automatically.
+It mostly helps if you delete the build folder or switch back and forth between versions.
+The very first build takes a bit longer with it, because Clang modules and Siso do not work together with ccache and get turned off.
+You can switch later, but then everything is compiled once more.
+
+## The ad blocker
+
+Every request of the browser goes through one place in the network process, before a connection is even opened.
+That is where the filter sits.
+This covers images, scripts, frames, service workers and WebSockets, and it checks again after every redirect.
+WebTransport and preconnects take another way, so they have their own check.
+
+- **Nothing to load at startup:** The list is compiled into the browser.
+- **CNAME tricks:** Some trackers hide behind a subdomain of the site you visit. The browser sees that in the DNS answer and stops before it sends anything.
+- **No gaps in the page:** Blocked images and frames collapse.
+- **Same rules as Pagy Blocker:** Only third-party requests count, so you can still open the website of an ad company.
+
+You can turn it off per site with the icon left of the address under "Intrusive ads", or everywhere at `chrome://settings/content/ads`.
+
+It supports domain rules (`||domain^`), URL patterns with `*`, `^` and `|`, and exceptions with `@@`.
+Cosmetic filters, regular expressions and options like `$script` are skipped with a message when building.
+
+## No contact with Google
+
+The network process refuses requests to Google servers if they come from the browser itself.
+So this also covers services that Chromium adds in the future.
+On top of that, the known background services are turned off at the source.
+
+Websites are not affected.
+If you open google.com or YouTube, or a site uses Google Fonts, that goes to Google as usual.
+
+What does not work or is different because of this:
+
+- **No Safe Browsing:** The browser does not warn about known phishing sites and dangerous downloads.
+- **No sign-in and no sync** with a Google account.
+- **No push messages** from websites, in Chromium they always go through Google.
+- **No translation and no dictionaries** for the spell checker, both would come from Google.
+- **No automatic updates** for the browser. For extensions you can turn them on, see below.
+- **Search:** DuckDuckGo is the default and suggestions while typing are off. You can change both in the settings.
+- **New tab:** With DuckDuckGo as the search engine, every new tab loads the start page of duckduckgo.com.
+
+The source and the compiler are downloaded from Google's servers when you build, because that is where Chromium lives.
+This is only about building, not about the finished browser.
+
+Check it yourself:
+
+```bash
+scripts/check-google.sh
+```
+
+## Installing extensions
+
+The install button in the Chrome Web Store does not work here, because it needs background requests to Google.
+Use `chrome://add-extension` instead.
+You find it in the three-dot menu under "Extensions", on `chrome://extensions` and as a bookmark.
+Paste the link from the Web Store, click Install, confirm the permissions, done.
+
+This sends a request to Google, because the files only exist there.
+Only this page can do that, and the browser only takes packages that the Web Store has signed.
+
+Automatic updates are off, you can turn them on at the same page.
+Then the browser asks Google for new versions at startup and about every five hours.
+It sends the IDs and versions of your extensions, the browser version, the language and the operating system.
+Without updates, just paste the link again when you want a newer version.
+
+## Layout
+
+```
+args/           Build settings (release and fast)
+filter_lists/   Filter list and the list of Google hosts
+patches/        Changes to Chromium, the order is in patches/series
+scripts/        Scripts
+src/            My own code, ends up in components/ of the Chromium source
+```
+
+## When a patch does not fit anymore
+
+Chromium changes all the time, so at some point a patch will not fit anymore.
+`scripts/check-patches.sh beta` shows that weeks before the version becomes stable.
+Then fix the place in the source and create the patch again with `git diff`.
+A patch is never applied halfway: if one change does not fit, the source stays as it was.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+Chromium itself has its own licenses, see `LICENSE` in the Chromium source.

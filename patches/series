@@ -1,0 +1,14 @@
+# Applied top to bottom.
+001-adblock-network-filter.patch
+002-adblock-cname-uncloaking.patch
+003-adblock-site-setting.patch
+010-google-block-internal-requests.patch
+011-google-disable-background-services.patch
+012-google-privacy-defaults.patch
+013-default-search-duckduckgo.patch
+014-no-variations-header.patch
+015-no-google-dns-addresses.patch
+016-extensions-by-link.patch
+017-extension-updates-opt-in.patch
+018-add-extension-menu.patch
+020-branding.patch

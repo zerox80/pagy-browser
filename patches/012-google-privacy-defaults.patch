@@ -1,0 +1,66 @@
+Privacy friendly defaults for settings that would involve Google.
+
+All settings of a profile are registered by one function, so the defaults are
+changed there instead of in eight different files.
+Search suggestions are off as well, so nothing you type leaves the computer
+before you press enter, no matter which search engine is selected.
+Everything can still be changed in the settings.
+
+diff --git a/chrome/browser/profiles/pref_service_builder_utils.cc b/chrome/browser/profiles/pref_service_builder_utils.cc
+index 8986f4d..9e2b997 100644
+--- a/chrome/browser/profiles/pref_service_builder_utils.cc
++++ b/chrome/browser/profiles/pref_service_builder_utils.cc
+@@ -21,19 +21,26 @@
+ #include "chrome/browser/prefs/browser_prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
+ #include "chrome/browser/prefs/profile_pref_store_manager.h"
++#include "chrome/browser/preloading/preloading_prefs.h"
+ #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+ #include "chrome/browser/supervised_user/family_link_settings_service_factory.h"
+ #include "chrome/common/buildflags.h"
+ #include "chrome/common/chrome_constants.h"
++#include "chrome/common/pref_names.h"
+ #include "chrome/grit/branded_strings.h"
++#include "components/embedder_support/pref_names.h"
+ #include "components/keyed_service/content/browser_context_dependency_manager.h"
+ #include "components/keyed_service/core/simple_dependency_manager.h"
+ #include "components/keyed_service/core/simple_keyed_service_factory.h"
++#include "components/password_manager/core/common/password_manager_pref_names.h"
+ #include "components/policy/core/common/cloud/cloud_policy_manager.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/pref_value_store.h"
++#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
++#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/supervised_user/core/browser/family_link_settings_service.h"
+ #include "components/sync_preferences/pref_service_syncable.h"
++#include "components/translate/core/browser/translate_pref_names.h"
+ #include "components/variations/service/variations_service.h"
+ #include "content/public/browser/network_service_instance.h"
+ #include "services/preferences/public/mojom/tracked_preference_validation_delegate.mojom.h"
+@@ -77,6 +84,26 @@ void RegisterProfilePrefs(bool is_signin_profile,
+       pref_registry);
+   BrowserContextDependencyManager::GetInstance()
+       ->RegisterProfilePrefsForServices(pref_registry);
++
++  // Pagy Browser: everything is registered now, change the defaults of the
++  // features that would talk to Google.
++  for (const char* pref_name : {
++           prefs::kSafeBrowsingEnabled,
++           prefs::kSearchSuggestEnabled,
++           prefs::kSigninAllowed,
++           prefs::kSigninAllowedOnNextStartup,
++           password_manager::prefs::kPasswordLeakDetectionEnabled,
++           translate::prefs::kOfferTranslateEnabled,
++           // A page that fails to load would send DNS queries to 8.8.8.8.
++           embedder_support::kAlternateErrorPagesEnabled,
++       }) {
++    pref_registry->SetDefaultPrefValue(pref_name, base::Value(false));
++  }
++  // Do not connect to pages the user has not opened yet.
++  pref_registry->SetDefaultPrefValue(
++      prefs::kNetworkPredictionOptions,
++      base::Value(
++          static_cast<int>(prefetch::NetworkPredictionOptions::kDisabled)));
+ }
+ 
+ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefService(

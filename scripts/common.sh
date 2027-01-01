@@ -1,0 +1,186 @@
+# Shared settings for all scripts. Meant to be sourced, not executed.
+# shellcheck shell=bash
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Everything big (depot_tools, Chromium checkout, build output) lives here.
+# Override with PAGY_WORK_DIR=/some/big/disk.
+WORK_DIR="${PAGY_WORK_DIR:-$ROOT_DIR/build}"
+DEPOT_TOOLS_DIR="$WORK_DIR/depot_tools"
+CHROMIUM_DIR="$WORK_DIR/chromium"
+SRC_DIR="$CHROMIUM_DIR/src"
+
+# Which release channel "latest" means: stable, beta or dev.
+CHANNEL="${PAGY_CHANNEL:-stable}"
+
+# Build profile, matches a file in args/. The output goes to out/<profile>.
+PROFILE="${PAGY_PROFILE:-release}"
+OUT_DIR="$SRC_DIR/out/$PROFILE"
+
+# Exactly what is currently applied to the checkout, needed to take it out again.
+APPLIED_PATCH="$CHROMIUM_DIR/.pagy-applied.patch"
+# Our files as they were before the last --revert, see restore_timestamps.
+SAVED_DIR="$CHROMIUM_DIR/.pagy-saved"
+
+# Where our own sources end up inside the checkout.
+COMPONENT_PATH="components/pagy_adblock"
+COMPONENT_PATHS=("$COMPONENT_PATH" "components/pagy_extensions")
+
+# The Chromium build tools have their own usage reporting. It is meant for
+# Google employees only, but switch it off anyway.
+export DEPOT_TOOLS_METRICS=0
+export DEPOT_TOOLS_COLLECT_METRICS=0
+export DEPOT_TOOLS_REPORT_BUILD=0
+export DEPOT_TOOLS_BUILD_TELEMETRY=0
+# depot_tools is updated by fetch-source.sh, not behind your back.
+export DEPOT_TOOLS_UPDATE=0
+export GCLIENT_SUPPRESS_GIT_VERSION_WARNING=1
+
+# Only relevant if ccache is used, see want_ccache.
+export CCACHE_DIR="${CCACHE_DIR:-$WORK_DIR/ccache}"
+export CCACHE_BASEDIR="$SRC_DIR"
+export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-30G}"
+export CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,time_macros
+
+[[ "$(uname -s)" == Linux ]] || { echo "These scripts only support Linux." >&2; exit 1; }
+
+log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+need() {
+  local tool
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null 2>&1 || die "'$tool' is missing, please install it first."
+  done
+}
+
+# Prints the patches in the order of patches/series, one path per line.
+list_patches() {
+  local name
+  while read -r name; do
+    [[ -z "$name" || "$name" == \#* ]] && continue
+    [[ -f "$ROOT_DIR/patches/$name" ]] || die "patches/series lists $name, but the file is missing."
+    echo "$ROOT_DIR/patches/$name"
+  done < "$ROOT_DIR/patches/series"
+}
+
+# Applies patches from stdin to the git tree in $1, all of them or none.
+# Chromium changes quickly. If only the lines around a change are different, one
+# matching line on each side is enough. Changed lines always have to match.
+# Returns 0 for a perfect fit, 2 if the surroundings differ, 1 for a conflict.
+apply_patch_stream() {
+  local tree="$1" input result=0
+  input="$(mktemp)"
+  cat > "$input"
+  if git -C "$tree" apply --whitespace=nowarn "$input" 2>/dev/null; then
+    result=0
+  elif git -C "$tree" apply --whitespace=nowarn -C1 "$input"; then
+    result=2
+  else
+    result=1
+  fi
+  rm -f "${input:?}"
+  return "$result"
+}
+
+compile_filters() {
+  python3 "$ROOT_DIR/src/$COMPONENT_PATH/tools/compile_filters.py" \
+    --filters "${1:-$ROOT_DIR/filter_lists/pagy_filters.txt}" \
+    --google-hosts "$ROOT_DIR/filter_lists/google_hosts.txt" --verbose
+}
+
+# The build only compares timestamps. Taking the patches out and putting the same
+# ones back in must not look like a change, otherwise headers that are used
+# everywhere would cause an almost complete rebuild every time.
+save_timestamps() {
+  local file
+  rm -rf "${CHROMIUM_DIR:?}/.pagy-saved"
+  mkdir -p "$SAVED_DIR"
+  for file in "$@"; do
+    [[ ! -f "$SRC_DIR/$file" ]] || (cd "$SRC_DIR" && cp -p --parents "$file" "$SAVED_DIR")
+  done
+}
+
+restore_timestamps() {
+  local file
+  [[ -d "$SAVED_DIR" ]] || return 0
+  while IFS= read -r -d '' file; do
+    if cmp -s "$SAVED_DIR/$file" "$SRC_DIR/$file"; then
+      touch -r "$SAVED_DIR/$file" "$SRC_DIR/$file"
+    fi
+  done < <(cd "$SAVED_DIR" && find . -type f -print0)
+}
+
+# ccache is used if it is installed when a profile is built for the first time.
+# After that the choice stays, changing it means compiling everything again.
+# PAGY_CCACHE=1 or PAGY_CCACHE=0 overrides this.
+want_ccache() {
+  case "${PAGY_CCACHE:-}" in
+    1) need ccache; return 0 ;;
+    0) return 1 ;;
+  esac
+  if [[ -f "$OUT_DIR/args.gn" ]]; then
+    grep -q '^cc_wrapper = "ccache"' "$OUT_DIR/args.gn"
+  else
+    command -v ccache >/dev/null 2>&1
+  fi
+}
+
+# The Chromium version of the source tree.
+source_version() {
+  awk -F= '{v = v sep $2; sep = "."} END {print v}' "$SRC_DIR/chrome/VERSION"
+}
+
+# While compiling, Chromium also checks its own code style. That takes about 8 %
+# of the time and does nothing for the browser. Leaving it out means compiling
+# everything again, so a finished profile waits for the next Chromium version.
+skip_style_checks() {
+  local args="$OUT_DIR/args.gn" built="$OUT_DIR/.pagy-version"
+  [[ -f "$args" && -f "$built" ]] || return 0
+  grep -q '^clang_use_chrome_plugins = false' "$args" ||
+    [[ "$(cat "$built")" != "$(source_version)" ]]
+}
+
+# Writes args.gn and the build files of the current profile.
+generate_build_files() {
+  local args_file="$ROOT_DIR/args/$PROFILE.gn" args
+  [[ -f "$args_file" ]] || die "Unknown profile '$PROFILE', there is no args/$PROFILE.gn."
+  args="$(cat "$args_file")"
+  if want_ccache; then
+    need ccache
+    log "Using ccache"
+    # ccache cannot see what is inside of precompiled Clang modules and Siso
+    # does not work together with it.
+    args+=$'\n\ncc_wrapper = "ccache"\nuse_clang_modules = false\nuse_siso = false'
+  fi
+  if skip_style_checks; then
+    args+=$'\n\nclang_use_chrome_plugins = false'
+  fi
+  mkdir -p "$OUT_DIR"
+  source_version > "$OUT_DIR/.pagy-version"
+  # A new timestamp alone would already cause work, so only write real changes.
+  if [[ ! -f "$OUT_DIR/args.gn" || "$(cat "$OUT_DIR/args.gn")" != "$args" ]]; then
+    printf '%s\n' "$args" > "$OUT_DIR/args.gn"
+  fi
+  log "Generating build files (profile: $PROFILE)"
+  (cd "$SRC_DIR" && gn gen "$OUT_DIR")
+}
+
+# Compiles the given targets. PAGY_JOBS limits the number of parallel jobs.
+compile() {
+  local jobs=()
+  [[ -z "${PAGY_JOBS:-}" ]] || jobs=(-j "$PAGY_JOBS")
+  (cd "$SRC_DIR" && autoninja -C "$OUT_DIR" "${jobs[@]}" "$@")
+}
+
+use_depot_tools() {
+  [[ -x "$DEPOT_TOOLS_DIR/gclient" ]] || die "depot_tools is missing, run scripts/fetch-source.sh first."
+  export PATH="$DEPOT_TOOLS_DIR:$PATH"
+}
+
+need_source() {
+  [[ -f "$SRC_DIR/chrome/VERSION" ]] || die "No Chromium source found, run scripts/fetch-source.sh first."
+}

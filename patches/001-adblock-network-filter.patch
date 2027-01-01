@@ -1,0 +1,197 @@
+Native ad filter inside the network service.
+
+Every request passes NetworkServiceNetworkDelegate::OnBeforeURLRequest before a
+connection is opened: page resources, frames, fetches, service workers,
+WebSocket handshakes and each hop of a redirect.
+A page cannot get around it and no extension process has to be asked.
+WebTransport and preconnects do not use URLRequest, so they get their own check.
+Blocked images and frames collapse instead of leaving a hole in the page.
+
+diff --git a/components/content_settings/core/common/cookie_settings_base.cc b/components/content_settings/core/common/cookie_settings_base.cc
+index 6318bd4..9217af2 100644
+--- a/components/content_settings/core/common/cookie_settings_base.cc
++++ b/components/content_settings/core/common/cookie_settings_base.cc
+@@ -125,6 +125,8 @@ CookieSettingsBase::GetContentSettingsTypes() {
+           ContentSettingsType::STORAGE_ACCESS,
+           ContentSettingsType::FEDERATED_IDENTITY_SHARING,
+           ContentSettingsType::LEGACY_COOKIE_SCOPE,
++          // Pagy Browser: the network service needs it for the ad filter.
++          ContentSettingsType::ADS,
+       });
+   return kInstance;
+ }
+diff --git a/components/content_settings/core/common/cookie_settings_base.h b/components/content_settings/core/common/cookie_settings_base.h
+index c6443e2..26dc181 100644
+--- a/components/content_settings/core/common/cookie_settings_base.h
++++ b/components/content_settings/core/common/cookie_settings_base.h
+@@ -166,7 +166,7 @@ class CookieSettingsBase {
+   };
+ 
+   // Set of types relevant for CookieSettings.
+-  using CookieSettingsTypeSet = base::fixed_flat_set<ContentSettingsType, 5>;
++  using CookieSettingsTypeSet = base::fixed_flat_set<ContentSettingsType, 6>;
+ 
+   // ContentSettings listed in this set will be automatically synced to the
+   // CookieSettings instance in the network service.
+diff --git a/services/network/BUILD.gn b/services/network/BUILD.gn
+index ebc6e17..636f833 100644
+--- a/services/network/BUILD.gn
++++ b/services/network/BUILD.gn
+@@ -375,6 +375,7 @@ component("network_service") {
+     "//components/network_session_configurator/browser",
+     "//components/network_session_configurator/common",
+     "//components/os_crypt/common",
++    "//components/pagy_adblock",
+     "//components/prefs",
+     "//components/unexportable_keys/mojom:mojo_service",
+     "//components/url_matcher",
+diff --git a/services/network/DEPS b/services/network/DEPS
+index 4fd44eb..983d5ec 100644
+--- a/services/network/DEPS
++++ b/services/network/DEPS
+@@ -6,6 +6,7 @@ include_rules = [
+   "+components/enterprise/buildflags",
+   "+components/network_session_configurator",
+   "+components/os_crypt/async",
++  "+components/pagy_adblock",
+   # Prefs are used to create an independent file with a persisted key:value
+   # store for networking-related data (Like which servers support QUIC), rather
+   # than to store user preferences.
+diff --git a/services/network/cookie_settings.cc b/services/network/cookie_settings.cc
+index 96a402b..d4e0a29 100644
+--- a/services/network/cookie_settings.cc
++++ b/services/network/cookie_settings.cc
+@@ -140,6 +140,14 @@ void CookieSettings::set_content_settings(
+   }
+ }
+ 
++bool CookieSettings::IsAdblockEnabled(
++    const url::Origin& top_frame_origin) const {
++  return GetContentSetting(
++             top_frame_origin.GetTupleOrPrecursorTupleIfOpaque().GetURL(),
++             GURL(), ContentSettingsType::ADS,
++             /*info=*/nullptr) != CONTENT_SETTING_ALLOW;
++}
++
+ DeleteCookiePredicate CookieSettings::CreateDeleteCookieOnExitPredicate()
+     const {
+   if (!HasSessionOnlyOrigins()) {
+diff --git a/services/network/cookie_settings.h b/services/network/cookie_settings.h
+index 20d8952..d94f26c 100644
+--- a/services/network/cookie_settings.h
++++ b/services/network/cookie_settings.h
+@@ -86,6 +86,10 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) CookieSettings
+   void set_content_settings(ContentSettingsType type,
+                             const ContentSettingsForOneType& settings);
+ 
++  // Pagy Browser: whether ads are filtered on the site `top_frame_origin`. The
++  // user can switch the filter off per site or everywhere ("Ads" setting).
++  bool IsAdblockEnabled(const url::Origin& top_frame_origin) const;
++
+   // Returns a predicate that takes the domain of a cookie and a bool whether
+   // the cookie is secure and returns true if the cookie should be deleted on
+   // exit.
+diff --git a/services/network/network_context.cc b/services/network/network_context.cc
+index 512fd63..90754d6 100644
+--- a/services/network/network_context.cc
++++ b/services/network/network_context.cc
+@@ -58,6 +58,7 @@
+ #include "components/network_session_configurator/browser/network_session_configurator.h"
+ #include "components/network_session_configurator/common/network_switches.h"
+ #include "components/os_crypt/async/common/encryptor.h"
++#include "components/pagy_adblock/request_filter.h"
+ #include "components/prefs/json_pref_store.h"
+ #include "components/prefs/pref_registry_simple.h"
+ #include "components/prefs/pref_service.h"
+@@ -2645,6 +2646,15 @@ void NetworkContext::CreateWebTransport(
+         net::WebTransportError(net::ERR_NETWORK_ACCESS_REVOKED));
+     return;
+   }
++  // Pagy Browser: WebTransport does not go through the network delegate.
++  if (cookie_manager()->cookie_settings().IsAdblockEnabled(origin) &&
++      pagy_adblock::IsAdRequest(url, origin)) {
++    mojo::Remote<mojom::WebTransportHandshakeClient> remote_handshake_client(
++        std::move(pending_handshake_client));
++    remote_handshake_client->OnHandshakeFailed(
++        net::WebTransportError(net::ERR_BLOCKED_BY_CLIENT));
++    return;
++  }
+   if (throttling_profile_id) {
+     auto* interceptor = ThrottlingController::GetInterceptorForProfile(
+         *throttling_profile_id, url);
+@@ -3036,6 +3046,19 @@ void NetworkContext::PreconnectSockets(
+     return;
+   }
+ 
++  // Pagy Browser: do not even open a connection to something that is going to
++  // be blocked.
++  const std::optional<net::SchemefulSite>& top_frame_site =
++      network_anonymization_key.GetTopFrameSite();
++  const bool adblock_enabled =
++      top_frame_site &&
++      cookie_manager()->cookie_settings().IsAdblockEnabled(
++          url::Origin::Create(top_frame_site->GetURL()));
++  if (pagy_adblock::ShouldBlockPreconnect(url, network_anonymization_key,
++                                          adblock_enabled)) {
++    return;
++  }
++
+   std::string user_agent;
+   if (url_request_context_->http_user_agent_settings()) {
+     user_agent =
+diff --git a/services/network/network_service_network_delegate.cc b/services/network/network_service_network_delegate.cc
+index e9fa461..67bfc5a 100644
+--- a/services/network/network_service_network_delegate.cc
++++ b/services/network/network_service_network_delegate.cc
+@@ -16,6 +16,7 @@
+ #include "base/types/optional_util.h"
+ #include "build/build_config.h"
+ #include "components/domain_reliability/monitor.h"
++#include "components/pagy_adblock/request_filter.h"
+ #include "net/base/features.h"
+ #include "net/base/isolation_info.h"
+ #include "net/base/load_flags.h"
+@@ -50,6 +51,17 @@ base::optional_ref<const network::PermissionsPolicy> GetPermissionsPolicy(
+   const auto* const loader = URLLoader::ForRequest(request);
+   return loader ? loader->GetPermissionsPolicy() : std::nullopt;
+ }
++
++// Pagy Browser: returns true if the ad filter rejects `request`. `url` is where
++// it is about to go, which differs from request.url() for some redirects.
++bool IsBlockedAd(const net::URLRequest& request,
++                 const GURL& url,
++                 const CookieSettings& settings) {
++  const std::optional<url::Origin> top_frame_origin =
++      pagy_adblock::GetTopFrameOriginForFiltering(request);
++  return top_frame_origin && settings.IsAdblockEnabled(*top_frame_origin) &&
++         pagy_adblock::IsAdRequest(url, *top_frame_origin);
++}
+ }  // namespace
+ 
+ NetworkServiceNetworkDelegate::NetworkServiceNetworkDelegate(
+@@ -102,6 +114,12 @@ int NetworkServiceNetworkDelegate::OnBeforeURLRequest(
+ 
+   MaybeTruncateReferrer(request, *effective_url);
+ 
++  // Runs for new requests and again for every redirect.
++  if (IsBlockedAd(*request, *effective_url,
++                  network_context_->cookie_manager()->cookie_settings())) {
++    return net::ERR_BLOCKED_BY_CLIENT;
++  }
++
+   NetworkService* network_service = network_context_->network_service();
+   if (network_service) {
+     network_service->NotifyNetworkRequestWithAnnotation(
+diff --git a/services/network/url_loader.cc b/services/network/url_loader.cc
+index a03063d..4f82657 100644
+--- a/services/network/url_loader.cc
++++ b/services/network/url_loader.cc
+@@ -2070,6 +2070,8 @@ void URLLoader::NotifyCompleted(int error_code) {
+       DCHECK(cors_error_status_.has_value());
+       status.error_code = net::ERR_FAILED;
+     }
++    // Pagy Browser: hide the element that wanted to load a blocked request.
++    status.should_collapse_initiator = error_code == net::ERR_BLOCKED_BY_CLIENT;
+     status.exists_in_cache = url_request_->response_info().was_cached;
+     status.completion_time = base::TimeTicks::Now();
+     status.encoded_data_length = url_request_->GetTotalReceivedBytes();

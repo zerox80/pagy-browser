@@ -1,0 +1,8 @@
+include_rules = [
+  "+components/bookmarks",
+  "+components/pref_registry",
+  "+components/prefs",
+  "+components/user_prefs",
+  "+content/public/browser",
+  "+content/public/common",
+]

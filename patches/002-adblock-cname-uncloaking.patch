@@ -1,0 +1,156 @@
+Finds trackers that hide behind a CNAME of the visited site.
+
+metrics.shop.example can be an alias of a tracking company, which looks like a
+first-party request and still gets the cookies of the shop.
+The DNS aliases are handed up with the connection, so the request is dropped
+after the lookup but before a single byte of HTTP is sent.
+
+diff --git a/net/base/transport_info.h b/net/base/transport_info.h
+index c1c0e2e..8db90b1 100644
+--- a/net/base/transport_info.h
++++ b/net/base/transport_info.h
+@@ -7,6 +7,8 @@
+ 
+ #include <iosfwd>
+ #include <string>
++
++#include "base/containers/flat_set.h"
+ #include <string_view>
+ 
+ #include "net/base/ip_endpoint.h"
+@@ -77,6 +79,10 @@ struct NET_EXPORT TransportInfo {
+   // Invariant: if `type` is `kCached` or `kCachedFromProxy`, then this is
+   // always kProtoUnknown.
+   NextProto negotiated_protocol = NextProto::kProtoUnknown;
++
++  // Pagy Browser: the names the host resolved through, including CNAMEs. Empty
++  // for cached and proxied responses.
++  base::flat_set<std::string> dns_aliases;
+ };
+ 
+ // Instances of these types are streamable for easier debugging.
+diff --git a/net/http/http_network_transaction.cc b/net/http/http_network_transaction.cc
+index 5c1d435..e3d576d 100644
+--- a/net/http/http_network_transaction.cc
++++ b/net/http/http_network_transaction.cc
+@@ -1324,11 +1324,16 @@ int HttpNetworkTransaction::DoConnectedCallback() {
+   // case that `DoConnectedCallback` is called multiple times.
+   connected_callback_end_time_ = base::TimeTicks();
+ 
++  TransportInfo transport_info(
++      type, remote_endpoint_, std::string{stream_->GetAcceptChViaAlps()},
++      is_issued_by_known_root,
++      NextProtoFromString(response_.alpn_negotiated_protocol));
++  if (type == TransportType::kDirect) {
++    transport_info.dns_aliases = stream_->GetDnsAliases();
++  }
++
+   return connected_callback_.Run(
+-      TransportInfo(type, remote_endpoint_,
+-                    std::string{stream_->GetAcceptChViaAlps()},
+-                    is_issued_by_known_root,
+-                    NextProtoFromString(response_.alpn_negotiated_protocol)),
++      transport_info,
+       base::BindOnce(&HttpNetworkTransaction::ResumeAfterConnected,
+                      base::Unretained(this)));
+ }
+diff --git a/services/network/network_service_network_delegate.cc b/services/network/network_service_network_delegate.cc
+index 67bfc5a..756e72f 100644
+--- a/services/network/network_service_network_delegate.cc
++++ b/services/network/network_service_network_delegate.cc
+@@ -54,13 +54,22 @@ base::optional_ref<const network::PermissionsPolicy> GetPermissionsPolicy(
+ 
+ // Pagy Browser: returns true if the ad filter rejects `request`. `url` is where
+ // it is about to go, which differs from request.url() for some redirects.
++// Otherwise `loader` is told to check the DNS aliases once it is connected.
+ bool IsBlockedAd(const net::URLRequest& request,
+                  const GURL& url,
+-                 const CookieSettings& settings) {
+-  const std::optional<url::Origin> top_frame_origin =
++                 const CookieSettings& settings,
++                 URLLoader* loader) {
++  std::optional<url::Origin> top_frame_origin =
+       pagy_adblock::GetTopFrameOriginForFiltering(request);
+-  return top_frame_origin && settings.IsAdblockEnabled(*top_frame_origin) &&
+-         pagy_adblock::IsAdRequest(url, *top_frame_origin);
++  if (top_frame_origin && !settings.IsAdblockEnabled(*top_frame_origin)) {
++    top_frame_origin.reset();
++  }
++  const bool blocked =
++      top_frame_origin && pagy_adblock::IsAdRequest(url, *top_frame_origin);
++  if (loader) {
++    loader->set_adblock_top_frame_origin(std::move(top_frame_origin));
++  }
++  return blocked;
+ }
+ }  // namespace
+ 
+@@ -116,7 +125,8 @@ int NetworkServiceNetworkDelegate::OnBeforeURLRequest(
+ 
+   // Runs for new requests and again for every redirect.
+   if (IsBlockedAd(*request, *effective_url,
+-                  network_context_->cookie_manager()->cookie_settings())) {
++                  network_context_->cookie_manager()->cookie_settings(),
++                  loader)) {
+     return net::ERR_BLOCKED_BY_CLIENT;
+   }
+ 
+diff --git a/services/network/url_loader.cc b/services/network/url_loader.cc
+index 4f82657..2aa349a 100644
+--- a/services/network/url_loader.cc
++++ b/services/network/url_loader.cc
+@@ -43,6 +43,7 @@
+ #include "build/build_config.h"
+ #include "mojo/public/cpp/bindings/shared_remote.h"
+ #include "mojo/public/cpp/system/simple_watcher.h"
++#include "components/pagy_adblock/request_filter.h"
+ #include "net/base/auth.h"
+ #include "net/base/completion_once_callback.h"
+ #include "net/base/features.h"
+@@ -872,6 +873,12 @@ int URLLoader::OnConnected(net::URLRequest* url_request,
+                            net::CompletionOnceCallback callback) {
+   DCHECK_EQ(url_request, url_request_.get());
+ 
++  // Pagy Browser: nothing has been sent yet, so this is still early enough.
++  if (adblock_top_frame_origin_ &&
++      pagy_adblock::HasAdAlias(info.dns_aliases, *adblock_top_frame_origin_)) {
++    return net::ERR_BLOCKED_BY_CLIENT;
++  }
++
+   // Delegate the LNA check to the interceptor.
+   net::Error net_error = local_network_access_interceptor_.OnConnected(
+       url_request_->url(), info,
+diff --git a/services/network/url_loader.h b/services/network/url_loader.h
+index dfe089d..449d1f2 100644
+--- a/services/network/url_loader.h
++++ b/services/network/url_loader.h
+@@ -68,6 +68,7 @@
+ #include "services/network/trust_tokens/trust_token_request_helper_factory.h"
+ #include "services/network/upload_progress_tracker.h"
+ #include "services/network/url_loader_context.h"
++#include "url/origin.h"
+ 
+ namespace net {
+ class HttpResponseHeaders;
+@@ -199,6 +200,11 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
+   void SetPriority(net::RequestPriority priority,
+                    int32_t intra_priority_value) override;
+ 
++  // Pagy Browser: makes OnConnected() look for trackers among the DNS aliases.
++  void set_adblock_top_frame_origin(std::optional<url::Origin> origin) {
++    adblock_top_frame_origin_ = std::move(origin);
++  }
++
+   // net::URLRequest::Delegate implementation:
+   int OnConnected(net::URLRequest* url_request,
+                   const net::TransportInfo& info,
+@@ -666,6 +672,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
+ 
+   bool accept_ch_frame_received_ = false;
+ 
++  // Pagy Browser: set while the ad filter is on for the site of this request.
++  std::optional<url::Origin> adblock_top_frame_origin_;
++
+   // Stores cookies passed from the browser process to later add them to the
+   // request. This prevents the network stack from overriding them.
+   const bool allow_cookies_from_browser_ = false;

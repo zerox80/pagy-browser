@@ -1,0 +1,39 @@
+Reuses the existing "Ads" site setting as the switch for the ad filter.
+
+It shows up in the menu left of the address bar on every website and under
+chrome://settings/content/ads, where it can also be turned off everywhere.
+
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index 3bea0f2..0531ee9 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -2320,13 +2320,13 @@
+       Sites listed below follow a custom setting
+     </message>
+     <message name="IDS_SETTINGS_SITE_SETTINGS_ADS_DESCRIPTION" desc="Description of the ads content setting. In order to comply with the ND4C regulations the translations for this message should use one of the legally approved terms as an alternative to 'free'.">
+-      Sites usually show ads so they can provide content or services free of charge. But, some sites are known to show intrusive or misleading ads.
++      Ads and trackers are blocked inside the browser before a connection is made. If a site does not work, allow ads for it here.
+     </message>
+     <message name="IDS_SETTINGS_SITE_SETTINGS_ADS_ALLOWED" desc="1 of 2 states for the 'Intrusive ads' setting.">
+       Any site you visit can show any ad to you
+     </message>
+     <message name="IDS_SETTINGS_SITE_SETTINGS_ADS_BLOCKED" desc="2 of 2 states for the 'intrusive ads' setting.">
+-      Ads are blocked on sites known to show intrusive or misleading ads
++      Ads and trackers are blocked on all sites
+     </message>
+     <message name="IDS_SETTINGS_SITE_SETTINGS_ADS_ALLOWED_EXCEPTIONS" desc="Label for the allowed exceptions site list of the ads content setting.">
+       Allowed to show any ads
+diff --git a/components/page_info/page_info.cc b/components/page_info/page_info.cc
+index 929a3b2..734981b 100644
+--- a/components/page_info/page_info.cc
++++ b/components/page_info/page_info.cc
+@@ -1454,7 +1454,8 @@ bool PageInfo::ShouldShowPermission(
+       return false;
+     }
+ 
+-    return delegate_->IsSubresourceFilterActivated(site_url_);
++    // Pagy Browser: the filter works on every website, so always show it.
++    return site_url_.SchemeIsHTTPOrHTTPS();
+   }
+ 
+   if (info.type == ContentSettingsType::GEOLOCATION) {
