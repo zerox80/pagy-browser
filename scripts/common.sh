@@ -80,6 +80,52 @@ ignore_typed_keys() {
   while read -r -t 0.1; do :; done
 }
 
+# The command pagy-browser for the browser in folder $1.
+launcher_script() {
+  cat <<LAUNCHER
+#!/bin/sh
+# Same name as the menu entry, so the window gets the right icon.
+export CHROME_DESKTOP=pagy-browser.desktop
+export CHROME_WRAPPER="\$0"
+exec "$1/chrome" "\$@"
+LAUNCHER
+}
+
+# The menu entry, $1 is the command that starts the browser.
+desktop_entry() {
+  cat <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Pagy Browser
+GenericName=Web Browser
+Exec=$1 %U
+Icon=pagy-browser
+Terminal=false
+StartupNotify=true
+StartupWMClass=pagy-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;private;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=$1 --new-window
+
+[Desktop Action private]
+Name=New Incognito Window
+Exec=$1 --incognito
+DESKTOP
+}
+
+# Puts the icons for the menu entry below the folder $1.
+install_icons() {
+  local size
+  for size in 24 48 64 128 256; do
+    install -Dm644 "$SRC_DIR/chrome/app/theme/chromium/product_logo_$size.png" \
+      "$1/icons/hicolor/${size}x$size/apps/pagy-browser.png"
+  done
+}
+
 # Prints the patches in the order of patches/series, one path per line.
 list_patches() {
   local name

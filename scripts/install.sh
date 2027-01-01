@@ -34,42 +34,12 @@ chmod 755 "$new_dir"
 rm -rf "${app_dir:?}"
 mv "$new_dir" "$app_dir"
 
-cat > "$launcher" <<'LAUNCHER'
-#!/bin/sh
-# Same name as the menu entry, so the window gets the right icon.
-export CHROME_DESKTOP=pagy-browser.desktop
-export CHROME_WRAPPER="$0"
-exec "$HOME/.local/opt/pagy-browser/chrome" "$@"
-LAUNCHER
+launcher_script '$HOME/.local/opt/pagy-browser' > "$launcher"
 chmod 755 "$launcher"
 
-for size in 24 48 64 128 256; do
-  install -Dm644 "$SRC_DIR/chrome/app/theme/chromium/product_logo_$size.png" \
-    "$data_dir/icons/hicolor/${size}x$size/apps/pagy-browser.png"
-done
+install_icons "$data_dir"
 
-cat > "$data_dir/applications/pagy-browser.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Pagy Browser
-GenericName=Web Browser
-Exec=$launcher %U
-Icon=pagy-browser
-Terminal=false
-StartupNotify=true
-StartupWMClass=pagy-browser
-Categories=Network;WebBrowser;
-MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
-Actions=new-window;private;
-
-[Desktop Action new-window]
-Name=New Window
-Exec=$launcher --new-window
-
-[Desktop Action private]
-Name=New Incognito Window
-Exec=$launcher --incognito
-DESKTOP
+desktop_entry "$launcher" > "$data_dir/applications/pagy-browser.desktop"
 ! command -v update-desktop-database >/dev/null || update-desktop-database -q "$data_dir/applications" || true
 
 log "Done. Pagy Browser is in the menu now."

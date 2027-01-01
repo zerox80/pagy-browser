@@ -7,6 +7,8 @@ The browser also never talks to Google on its own.
 There is no Chromium code in this repo, only patches, the code of the blocker and scripts.
 With that anyone can build the browser, always from the newest Chromium version.
 
+If you do not want to build it, there are finished packages for Debian, Ubuntu, Fedora, openSUSE and others under [Releases](https://github.com/zerox80/pagy-browser/releases).
+
 ## Build it yourself
 
 You need Linux (x64), about 100 GB of free space, ideally 16 GB RAM or more, and some time.
@@ -42,13 +44,20 @@ To update to the next Chromium version just run the same command again.
 `--install` also works with `build.sh`.
 If you already have a finished build, `scripts/package.sh` and then `scripts/install.sh` are enough.
 
+### .deb and .rpm
+
+`scripts/package.sh` packs the finished browser three times: as `.deb` for Debian, Ubuntu and Mint, as `.rpm` for Fedora and openSUSE and as `tar.xz` for everything else.
+You do not need `dpkg` or `rpmbuild` for that, only `readelf` (part of `binutils`).
+The packages put the browser into `/opt/pagy-browser` and add a menu entry and the command `pagy-browser`.
+They are not signed and there is no package source, so updates have to be installed by hand.
+
 ### Publish it as a GitHub release
 
 ```bash
 scripts/all.sh --github
 ```
 
-This builds the browser and then uploads it as a release.
+This builds the browser and then uploads it as a release, with the `.deb`, the `.rpm` and the `tar.xz`.
 The release is always named after the Chromium version inside, for example `v159.0.8154.112`.
 If you build the same version again it becomes `v159.0.8154.112-2`.
 
@@ -92,7 +101,7 @@ Every script explains itself with `--help`.
 | `check-google.sh` | Starts the browser with an empty profile and shows if anything goes to Google |
 | `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
 | `update-filters.sh` | Gets the current filter list from pagy-blocker |
-| `package.sh` | Packs the finished browser as `tar.xz` |
+| `package.sh` | Packs the finished browser as `.deb`, `.rpm` and `tar.xz` |
 | `install.sh` | Installs the package for your user, with a menu entry, same as `--install` |
 | `release.sh` | Packs the finished browser and uploads it as a GitHub release |
 

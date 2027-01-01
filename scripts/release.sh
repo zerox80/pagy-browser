@@ -97,7 +97,6 @@ if [[ -n "$repo" ]]; then
 fi
 [[ $setup -eq 0 ]] || exit 0
 
-"$ROOT_DIR/scripts/package.sh" "$PROFILE"
 tags="" target=()
 if [[ -n "$repo" ]]; then
   tags="$(gh release list --repo "$repo" --limit 1000 --json tagName -q '.[].tagName')" ||
@@ -108,9 +107,8 @@ if [[ $in_git -eq 1 && -n "$(git -C "$ROOT_DIR" branch -r --contains HEAD 2>/dev
   target=(--target "$(git -C "$ROOT_DIR" rev-parse HEAD)")
 fi
 
+need_source
 version="$(source_version)"
-archive="$WORK_DIR/pagy-browser-$version-linux-$(uname -m).tar.xz"
-
 # The same Chromium version again, for example with new patches: -2, -3 ...
 tag="v$version" count=1
 while grep -qxF -- "$tag" <<<"$tags"; do
@@ -118,6 +116,11 @@ while grep -qxF -- "$tag" <<<"$tags"; do
   tag="v$version-$count"
 done
 title="Pagy Browser ${tag#v}"
+
+"$ROOT_DIR/scripts/package.sh" "$PROFILE" --build="$count"
+archive="$WORK_DIR/pagy-browser-$version-linux-$(uname -m).tar.xz"
+deb="$(ls "$WORK_DIR/pagy-browser_$version-${count}_"*.deb)"
+rpm="$(ls "$WORK_DIR/pagy-browser-$version-$count."*.rpm)"
 
 notes="$(mktemp)"
 trap 'rm -f "${notes:?}"' EXIT
@@ -128,24 +131,49 @@ trap 'rm -f "${notes:?}"' EXIT
   [[ "$PROFILE" != fast ]] ||
     echo "I built this one without LTO and PGO, so it is a bit slower."
   echo
-  echo "### How to start it"
+  echo "### How to install it"
+  echo
+  echo "Debian, Ubuntu, Mint:"
+  echo
+  echo '```bash'
+  echo "sudo apt install ./$(basename "$deb")"
+  echo '```'
+  echo
+  echo "Fedora:"
+  echo
+  echo '```bash'
+  echo "sudo dnf install ./$(basename "$rpm")"
+  echo '```'
+  echo
+  echo "openSUSE, the option is needed because I did not sign the package:"
+  echo
+  echo '```bash'
+  echo "sudo zypper install --allow-unsigned-rpm ./$(basename "$rpm")"
+  echo '```'
+  echo
+  echo "Everything else, without installing:"
   echo
   echo '```bash'
   echo "tar -xf $(basename "$archive")"
   echo "./$(basename "$archive" .tar.xz)/chrome"
   echo '```'
   echo
-  echo "### Checksum (SHA-256)"
+  echo "There are no automatic updates, get the next version from here again."
+  echo
+  echo "### Checksums (SHA-256)"
   echo
   echo '```'
   cat "$archive.sha256"
+  (cd "$WORK_DIR" && sha256sum "$(basename "$deb")" "$(basename "$rpm")")
   echo '```'
 } > "$notes"
 
 log "Release $tag"
 echo "  Repository  ${repo:-none yet}${visibility:+ (${visibility,,})}"
 echo "  Title       $title"
-echo "  File        $(basename "$archive"), $(du -h "$archive" | cut -f1)"
+for file in "$archive" "$deb" "$rpm"; do
+  echo "  File        $(basename "$file"), $(du -h "$file" | cut -f1)"
+done
 echo
 sed 's/^/  | /' "$notes"
 echo
@@ -162,5 +190,5 @@ if [[ $yes -eq 0 ]]; then
     *) die "Nothing was uploaded." ;;
   esac
 fi
-gh release create "$tag" "$archive" "$archive.sha256" --repo "$repo" \
+gh release create "$tag" "$archive" "$archive.sha256" "$deb" "$rpm" --repo "$repo" \
   --title "$title" --notes-file "$notes" "${target[@]}"

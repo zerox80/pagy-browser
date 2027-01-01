@@ -60,6 +60,6 @@ if [[ -z "$install" && -t 0 ]]; then
 fi
 if [[ -n "$install" ]]; then
   # release.sh has already packed it.
-  [[ -n "$github" ]] || "$ROOT_DIR/scripts/package.sh" "$PROFILE"
+  [[ -n "$github" ]] || "$ROOT_DIR/scripts/package.sh" "$PROFILE" --only-tar
   "$ROOT_DIR/scripts/install.sh"
 fi

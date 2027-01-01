@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# Packs a finished build into a tar.xz that runs on other Linux machines.
+# Packs a finished build for other Linux machines: a .deb for Debian and Ubuntu,
+# a .rpm for Fedora and openSUSE and a tar.xz that runs everywhere.
 #
-#   scripts/package.sh [release|fast]
+#   scripts/package.sh [release|fast]             all three
+#   scripts/package.sh [release|fast] --only-tar  only the tar.xz, that is quicker
+#
+# --build=2 is for packing the same Chromium version again with other patches,
+# otherwise the .deb and the .rpm do not count as an update. release.sh sets it.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
-if [[ $# -gt 0 ]]; then
-  export PAGY_PROFILE="$1"
-fi
+only_tar=0 build=1
+for arg in "$@"; do
+  case "$arg" in
+    --only-tar) only_tar=1 ;;
+    --build=*) build="${arg#*=}" ;;
+    -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
+    *) export PAGY_PROFILE="$arg" ;;
+  esac
+done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need tar xz sha256sum
+[[ $only_tar -eq 1 ]] || need python3 readelf
+[[ "$build" =~ ^[1-9][0-9]*$ ]] || die "'$build' is not a number for --build."
 [[ -x "$OUT_DIR/chrome" ]] || die "Nothing built yet for profile '$PROFILE', run scripts/build.sh first."
 use_depot_tools
 
@@ -47,3 +60,22 @@ log "Packing $archive"
 tar -C "$tmp" -cf - "$name" | xz -T0 > "$archive"
 (cd "$WORK_DIR" && sha256sum "$name.tar.xz" > "$name.tar.xz.sha256")
 log "Done: $(du -h "$archive" | cut -f1)"
+[[ $only_tar -eq 0 ]] || exit 0
+
+log "Packing the .deb and the .rpm"
+root="$tmp/root"
+mkdir -p "$root/opt" "$root/usr/bin" "$root/usr/share/applications"
+mv "$tmp/$name" "$root/opt/pagy-browser"
+launcher_script /opt/pagy-browser > "$root/usr/bin/pagy-browser"
+desktop_entry /usr/bin/pagy-browser > "$root/usr/share/applications/pagy-browser.desktop"
+install_icons "$root/usr/share"
+chmod -R u=rwX,go=rX "$root"
+chmod 755 "$root/usr/bin/pagy-browser"
+# The sandbox needs this where the system does not allow user namespaces.
+chmod 4755 "$root/opt/pagy-browser/chrome-sandbox"
+python3 "$ROOT_DIR/scripts/linux_packages.py" "$root" \
+  --version "$version" --build "$build" --output "$tmp" > "$tmp/packages"
+while read -r package; do
+  mv "$package" "$WORK_DIR/"
+  log "Done: $WORK_DIR/$(basename "$package"), $(du -h "$WORK_DIR/$(basename "$package")" | cut -f1)"
+done < "$tmp/packages"
