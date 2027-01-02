@@ -149,6 +149,7 @@ Every script explains itself with `--help`.
 | `check-google.sh` | Starts the browser with an empty profile and shows if anything goes to Google |
 | `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
 | `update-filters.sh` | Gets the current filter list from pagy-blocker, your own rules stay |
+| `mavi-browser-update.sh` | Checks GitHub for updates, gets installed as `mavi-browser-update` |
 | `package.sh` | Packs the finished browser as `.deb`, `.rpm` and `tar.xz` |
 | `windows-tools.ps1` | Packs the files from Microsoft that `--windows` needs, runs on Windows |
 | `install.sh` | Installs the package for your user, with a menu entry, same as `--install` |
@@ -178,6 +179,17 @@ If `ccache` is installed before you build a profile for the first time, it gets 
 It mostly helps if you delete the build folder or switch back and forth between versions.
 The very first build takes a bit longer with it, because Clang modules and Siso do not work together with ccache and get turned off.
 You can switch later, but then everything is compiled once more.
+
+## Updates
+
+The installed browser checks GitHub Releases once a day in the background when it starts.
+If there is a newer release, it downloads and checks the signed manifest and the SHA-256 of the archive, unpacks it next to the installation and swaps it in on the next start.
+Only the user-local installation from `scripts/install.sh` updates itself; system packages in `/opt` are left to the package manager.
+`MAVI_NO_UPDATE=1` turns the check off.
+
+Releases are signed with an Ed25519 key, `release.sh` signs the update manifest with `~/.config/mavi-browser-pc/update-key.pem`.
+The public key is in `scripts/update-key.pub` and gets installed with the browser.
+Keep a copy of the private key outside this machine, without it you cannot publish updates for existing installations.
 
 ## The ad blocker
 

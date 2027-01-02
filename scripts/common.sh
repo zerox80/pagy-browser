@@ -109,10 +109,35 @@ if [ -d "\$config/pagy-browser" ] && [ ! -e "\$config/mavi-browser-pc/Local Stat
     [ -e "\$cache/mavi-browser-pc" ] || mv "\$cache/pagy-browser" "\$cache/mavi-browser-pc" 2>/dev/null
   fi
 fi
+# Swap in an update that the background check already unpacked next to us.
+app="$1"
+if [ -w "\$(dirname "\$app")" ]; then
+  if [ -x "\$app.update/chrome" ]; then
+    rm -rf "\$app.old"
+    if mv "\$app" "\$app.old"; then
+      if mv "\$app.update" "\$app"; then
+        rm -rf "\$app.old"
+      else
+        mv "\$app.old" "\$app"
+      fi
+    fi
+  fi
+  # Look for a newer GitHub release at most once a day, while the browser starts.
+  if [ -x "\$app/mavi-browser-update" ] && [ -z "\${MAVI_NO_UPDATE:-}" ]; then
+    stamp="\${XDG_CONFIG_HOME:-\$HOME/.config}/mavi-browser-pc/update-check"
+    now=\$(date +%s)
+    last=\$(cat "\$stamp" 2>/dev/null || echo 0)
+    case "\$last" in ''|*[!0-9]*) last=0 ;; esac
+    if [ \$((now - last)) -ge 86400 ]; then
+      mkdir -p "\$(dirname "\$stamp")" 2>/dev/null && echo "\$now" > "\$stamp" 2>/dev/null
+      ("\$app/mavi-browser-update" >/dev/null 2>&1 &)
+    fi
+  fi
+fi
 # Same name as the menu entry, so the window gets the right icon.
 export CHROME_DESKTOP=mavi-browser-pc.desktop
 export CHROME_WRAPPER="\$0"
-exec "$1/chrome" "\$@"
+exec "\$app/chrome" "\$@"
 LAUNCHER
 }
 

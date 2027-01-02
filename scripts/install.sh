@@ -34,6 +34,7 @@ new_dir="$(mktemp -d "$app_dir.XXXXXX")"
 trap 'rm -rf "${new_dir:?}"' EXIT
 tar -xJf "$archive" -C "$new_dir" --strip-components=1
 chmod 755 "$new_dir"
+rm -rf "${app_dir:?}.update" "${app_dir:?}.old"
 rm -rf "${app_dir:?}"
 mv "$new_dir" "$app_dir"
 

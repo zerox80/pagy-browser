@@ -95,7 +95,7 @@ if [[ "$WINDOWS" -eq 1 ]]; then
 fi
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes
 
-if [[ -z "$install" && -t 0 ]]; then
+if [[ -z "$install" && -z "$github" && -t 0 ]]; then
   ignore_typed_keys
   if said_no "$INSTALL_ANSWER"; then
     log "Not installed, you said no before. Use --install or --reset to change that."

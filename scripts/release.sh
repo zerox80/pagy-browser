@@ -31,13 +31,14 @@ for arg in "$@"; do
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+UPDATE_KEY="${MAVI_UPDATE_KEY:-$HOME/.config/mavi-browser-pc/update-key.pem}"
 [[ $reset -eq 0 ]] || forget_answers
 if [[ $dry_run -eq 0 && $named -eq 0 ]] && said_no "$GITHUB_ANSWER"; then
   warn "You said no to GitHub before, so nothing gets uploaded. Use --reset to change that."
   [[ $setup -eq 1 ]] || exit 1
   exit 0
 fi
-need gh git
+need gh git openssl
 
 # Remembers the no. With --setup the build goes on, just without a release.
 refuse() {
@@ -131,6 +132,23 @@ if [[ $windows -eq 1 ]]; then
   [[ -f "$setup" ]] || die "The build for Windows is not version $version, run scripts/build.sh --windows again."
   files+=("$setup") systems+=" and Windows (x64)"
 fi
+
+[[ -f "$UPDATE_KEY" ]] ||
+  die "The update signing key is missing: $UPDATE_KEY
+       Create one with openssl and keep a copy, existing installs check updates with its public key."
+manifest="$WORK_DIR/mavi-browser-pc-linux-$(uname -m).json"
+manifest_sig="$manifest.sig"
+archive_sha="$(cut -d' ' -f1 "$archive.sha256")"
+{
+  echo "TAG=$tag"
+  echo "VERSION=$version"
+  echo "BUILD=$count"
+  echo "ARCHIVE=$(basename "$archive")"
+  echo "SHA=$archive_sha"
+} > "$manifest"
+rm -f "$manifest_sig"
+openssl pkeyutl -sign -inkey "$UPDATE_KEY" -rawin -in "$manifest" -out "$manifest_sig"
+files+=("$manifest" "$manifest_sig")
 
 notes="$(mktemp)"
 trap 'rm -f "${notes:?}"' EXIT

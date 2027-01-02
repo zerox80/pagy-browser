@@ -57,6 +57,13 @@ grep -v '^\.\./' "$tmp/files" | sed 's|^\./||' | sort -u |
 cp chrome_sandbox "$tmp/$name/chrome-sandbox"
 cp "$SRC_DIR/LICENSE" "$tmp/$name/LICENSE.chromium"
 cp "$ROOT_DIR/LICENSE" "$tmp/$name/LICENSE"
+# For the updater that the launcher starts in the background.
+cp "$ROOT_DIR/scripts/mavi-browser-update.sh" "$tmp/$name/mavi-browser-update"
+cp "$ROOT_DIR/scripts/update-key.pub" "$tmp/$name/mavi-update.pub"
+chmod 755 "$tmp/$name/mavi-browser-update"
+tag="v$version"
+[[ "$build" -eq 1 ]] || tag+="-$build"
+printf 'TAG=%s\nVERSION=%s\nBUILD=%s\n' "$tag" "$version" "$build" > "$tmp/$name/mavi-version"
 
 # The list of internal function names is only useful for debugging.
 if command -v strip >/dev/null 2>&1; then
