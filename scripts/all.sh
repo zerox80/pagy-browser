@@ -34,8 +34,8 @@ for arg in "$@"; do
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ -z "$reset" ]] || forget_answers
-[[ "$WINDOWS" -eq 0 || -z "$install$github" ]] ||
-  die "--windows does not work together with --install or --github."
+[[ "$WINDOWS" -eq 0 || -z "$install" ]] ||
+  die "--windows does not work together with --install."
 # Ask now and not after hours of downloading and compiling.
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" --setup "$github"
 

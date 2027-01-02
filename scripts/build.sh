@@ -34,8 +34,8 @@ for arg in "$@"; do
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-[[ "$WINDOWS" -eq 0 || -z "$install$github" ]] ||
-  die "--windows does not work together with --install or --github."
+[[ "$WINDOWS" -eq 0 || -z "$install" ]] ||
+  die "--windows does not work together with --install."
 
 build_browser() {
   need_source
@@ -90,6 +90,7 @@ else
 fi
 if [[ "$WINDOWS" -eq 1 ]]; then
   "$ROOT_DIR/scripts/package.sh" "$PROFILE" --windows
+  [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --windows --yes
   exit 0
 fi
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes
