@@ -10,13 +10,20 @@
 #                             without this it asks at the end and remembers a no
 #   --github                  also publish it as a GitHub release
 #   --github=name/repository  the same, but in this repository
+#   --container               download and compile in a Podman container with
+#                             all build dependencies installed (default),
+#                             release and installation stay on the host
+#   --no-container            do it all on this machine instead, needs all
+#                             Chromium build dependencies installed here
 #   --reset                   forget all saved answers first, the build stays
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
-github="" install="" reset=""
+github="" install="" reset="" container=1
 for arg in "$@"; do
   case "$arg" in
     --install) install="$arg" ;;
     --github | --github=*) github="$arg" ;;
+    --container) container=1 ;;
+    --no-container) container=0 ;;
     --reset) reset="$arg" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export MAVI_PROFILE="$arg" ;;
@@ -30,5 +37,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 version="${MAVI_VERSION:-$("$ROOT_DIR/scripts/latest-version.sh")}"
 # Takes seconds and saves a long download if the patches are not ready yet.
 "$ROOT_DIR/scripts/check-patches.sh" "$version"
-"$ROOT_DIR/scripts/fetch-source.sh" "$version"
-"$ROOT_DIR/scripts/build.sh" "$PROFILE" $install ${github:+--github}
+container_flag=--container
+[[ $container -eq 1 ]] || container_flag=--no-container
+fetch_args=("$version" "$container_flag")
+"$ROOT_DIR/scripts/fetch-source.sh" "${fetch_args[@]}"
+build_args=("$PROFILE" "$container_flag")
+[[ -z "$install" ]] || build_args+=("$install")
+[[ -z "$github" ]] || build_args+=("$github")
+"$ROOT_DIR/scripts/build.sh" "${build_args[@]}"

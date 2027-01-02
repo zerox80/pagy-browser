@@ -208,6 +208,8 @@ restore_timestamps() {
 # ccache is used if it is installed when a profile is built for the first time.
 # After that the choice stays, changing it means compiling everything again.
 # MAVI_CCACHE=1 or MAVI_CCACHE=0 overrides this.
+# In the build container ccache is available, but a new profile stays with Siso
+# and the ThinLTO cache unless MAVI_CCACHE=1 asks for it.
 want_ccache() {
   case "${MAVI_CCACHE:-}" in
     1) need ccache; return 0 ;;
@@ -215,9 +217,67 @@ want_ccache() {
   esac
   if [[ -f "$OUT_DIR/args.gn" ]]; then
     grep -q '^cc_wrapper = "ccache"' "$OUT_DIR/args.gn"
+  elif [[ -n "${MAVI_IN_CONTAINER:-}" ]]; then
+    return 1
   else
     command -v ccache >/dev/null 2>&1
   fi
+}
+
+# ---- Build container ------------------------------------------------------
+# The heavy part runs in a rootless Podman container by default, --no-container
+# in build.sh/all.sh/fetch-source.sh keeps it on the host. The image is built
+# from the newest Ubuntu release and gets the Chromium version as its tag, so
+# its packages match the source tree. Source and build folder stay mounted at
+# the same paths and keep living on the host.
+CONTAINER_IMAGE_PREFIX="${MAVI_CONTAINER_IMAGE:-localhost/mavi-pc-build}"
+CONTAINER_BASE_IMAGE="${MAVI_CONTAINER_BASE:-docker.io/library/ubuntu:26.04}"
+
+container_image_name() {
+  echo "$CONTAINER_IMAGE_PREFIX:${1:?Chromium version is missing}"
+}
+
+build_container_image() {  # <chromium version>
+  local version="$1" image
+  image="$(container_image_name "$version")"
+  podman image exists "$image" && return 0
+  log "Building the build container for Chromium $version"
+  podman build --pull=always -t "$image" \
+    --build-arg "BASE_IMAGE=$CONTAINER_BASE_IMAGE" \
+    --build-arg "VERSION=$version" - <<'CONTAINER'
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG VERSION
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get -qq update && apt-get -qq install -y --no-install-recommends \
+      binutils bison bzip2 ca-certificates ccache curl file flex git gperf lld \
+      llvm locales lsb-release make patch perl pkg-config python3 rsync sudo \
+      unzip wget xz-utils zip zstd \
+    && curl -fsSL --retry 5 -o /tmp/deps.py \
+      "https://raw.githubusercontent.com/chromium/chromium/$VERSION/build/install-build-deps.py" \
+    && python3 /tmp/deps.py --no-prompt --unsupported \
+    && rm -rf /tmp/deps.py /var/lib/apt/lists/*
+CONTAINER
+}
+
+# Runs a command inside the build image, with the same paths as on the host.
+container_run() {  # <image> <command...>
+  local image="$1"; shift
+  local tty=() env=() mounts=(-v "$ROOT_DIR:$ROOT_DIR")
+  [[ ! -t 0 || ! -t 1 ]] || tty=(-t)
+  case "$WORK_DIR" in
+    "$ROOT_DIR" | "$ROOT_DIR"/*) ;;
+    *) mounts+=(-v "$WORK_DIR:$WORK_DIR") ;;
+  esac
+  mkdir -p "$WORK_DIR"
+  local var
+  for var in MAVI_JOBS MAVI_CCACHE MAVI_PROFILE MAVI_VERSION MAVI_CHANNEL \
+    MAVI_WORK_DIR CCACHE_DIR CCACHE_MAXSIZE CCACHE_SLOPPINESS CCACHE_BASEDIR; do
+    [[ -z "${!var+x}" ]] || env+=(-e "$var")
+  done
+  nice -n 10 podman run --rm -i "${tty[@]}" --init --pids-limit=-1 \
+    --security-opt label=disable -e MAVI_IN_CONTAINER=1 "${env[@]}" \
+    "${mounts[@]}" -w "$ROOT_DIR" "$image" "$@"
 }
 
 # The Chromium version of the source tree.

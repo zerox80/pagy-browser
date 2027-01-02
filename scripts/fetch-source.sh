@@ -3,14 +3,40 @@
 #
 #   scripts/fetch-source.sh                  newest version of the channel
 #   scripts/fetch-source.sh 159.0.8154.112   exactly this version
+#
+# Options:
+#   --container      download and run the hooks in a Podman container with all
+#                    build dependencies installed (default), the files stay
+#                    on the host
+#   --no-container   download and run the hooks directly on this machine
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
+container=1
+version=""
+for arg in "$@"; do
+  case "$arg" in
+    --container) container=1 ;;
+    --no-container) container=0 ;;
+    -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
+    *) [[ -z "$version" ]] || { echo "Too many versions given." >&2; exit 1; }
+       version="$arg" ;;
+  esac
+done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need git curl python3 xz
 
-version="${1:-${MAVI_VERSION:-}}"
+version="${version:-${MAVI_VERSION:-}}"
 [[ -n "$version" ]] || version="$("$ROOT_DIR/scripts/latest-version.sh")"
 [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "'$version' is not a Chromium version."
 log "Chromium $version"
+
+if [[ $container -eq 1 && -z "${MAVI_IN_CONTAINER:-}" ]]; then
+  need podman
+  build_container_image "$version"
+  log "Downloading Chromium $version in a Podman container"
+  container_run "$(container_image_name "$version")" \
+    bash "$ROOT_DIR/scripts/fetch-source.sh" "$version"
+  exit 0
+fi
 
 mkdir -p "$CHROMIUM_DIR"
 free_gb=$(( $(df -Pk "$WORK_DIR" | awk 'NR==2 {print $4}') / 1024 / 1024 ))

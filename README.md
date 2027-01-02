@@ -16,9 +16,9 @@ If you do not want to build it, there are finished packages for Debian, Ubuntu, 
 You need Linux (x64), about 100 GB of free space, ideally 16 GB RAM or more, and some time.
 The first build takes several hours.
 
-These have to be installed: `git`, `curl`, `python3`, `xz`, `gperf`, `bison`, `flex` and `pkg-config`.
-Chromium brings its own compiler and most of the libraries.
-On Debian and Ubuntu you can run `build/chromium/src/build/install-build-deps.sh` after the download, it installs the rest.
+For the default container build only `podman`, `git`, `curl`, `python3` and `xz` have to be installed on the host.
+Chromium brings its own compiler and most of the libraries inside the container.
+If you build on the host with `--no-container`, you also need `gperf`, `bison`, `flex` and `pkg-config`; on Debian and Ubuntu you can run `build/chromium/src/build/install-build-deps.sh` after the download, it installs the rest.
 
 Everything in one step:
 
@@ -45,6 +45,26 @@ To update to the next Chromium version just run the same command again.
 
 `--install` also works with `build.sh`.
 If you already have a finished build, `scripts/package.sh` and then `scripts/install.sh` are enough.
+
+### Build in a container
+
+The build runs in a rootless Podman container by default, so all build dependencies stay out of your system:
+
+```bash
+scripts/all.sh
+```
+
+The image uses the newest Ubuntu release (`ubuntu:26.04`) and installs Chromium's build dependencies with `install-build-deps.py`.
+It is built once per Chromium version and named `localhost/mavi-pc-build:<version>`.
+The host only needs `podman` and the small tools the scripts already use (`git`, `curl`, `python3` and `xz` for fetching).
+Source and build folder are mounted at the same paths, so an existing incremental build keeps working.
+The build still uses LTO and PGO, and without `MAVI_CCACHE=1` it keeps Siso and the ThinLTO cache.
+Releases and installations stay on the host, so `gh` and `~/.local` never go into the container.
+
+If you want to build directly on your machine instead, use `--no-container`:
+`all.sh`, `build.sh` and `fetch-source.sh` all accept it.
+Then you need all Chromium build dependencies on the host.
+`--container` is still accepted to choose the container explicitly.
 
 ### .deb and .rpm
 
@@ -116,6 +136,7 @@ You can change some things with variables:
 | `MAVI_VERSION` | A fixed version instead of the newest one |
 | `MAVI_JOBS` | Number of parallel jobs, lower it if you run out of memory |
 | `MAVI_CCACHE` | `1` forces ccache, `0` turns it off |
+| `MAVI_CONTAINER_BASE` | Base image for `--container`, default is Ubuntu 26.04 |
 
 On my Ryzen 5 5600 with 32 GB RAM the first build with `fast` took around three hours.
 
