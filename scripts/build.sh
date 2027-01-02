@@ -18,9 +18,10 @@
 #                             the README for what this needs
 #   --reset                   forget all saved answers first, the build stays
 #
-# MAVI_JOBS=6 scripts/build.sh limits the number of parallel compile jobs.
-# Chromium needs about 4 GB of RAM per job, so use about RAM in GB / 4 (6 on a
-# 32 GB machine). Lower it if the build gets killed.
+# Without MAVI_JOBS the number of parallel compile jobs is picked from the CPU
+# threads and the RAM: each job may use at most 2 GB and all jobs together at
+# most 80 % of the RAM, the other 20 % stay free for the linker and the system.
+# MAVI_JOBS=6 sets the number yourself.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" container=1
 for arg in "$@"; do
@@ -75,9 +76,20 @@ use_depot_tools
 # Asking for it directly replaces an old no.
 [[ -z "$install" ]] || rm -f "${INSTALL_ANSWER:?}"
 
-ram_gb=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) / 1024 / 1024 ))
+ram_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo)
+ram_gb=$(( ram_kb / 1024 / 1024 ))
+if [[ -z "${MAVI_JOBS:-}" ]]; then
+  cpus=$(nproc)
+  # Up to 80 % of the RAM for the jobs, 2 GB each, never more jobs than CPU threads.
+  jobs=$(( (ram_kb * 80 / 100) / (2 * 1024 * 1024) ))
+  [[ $jobs -ge 1 ]] || jobs=1
+  [[ $jobs -le $cpus ]] || jobs=$cpus
+  MAVI_JOBS=$jobs
+  log "Using $MAVI_JOBS parallel compile jobs ($cpus CPU threads, $ram_gb GB RAM)"
+fi
+export MAVI_JOBS
 if [[ $ram_gb -lt 15 ]]; then
-  warn "Only $ram_gb GB of memory. Set MAVI_JOBS=2 or lower if the build gets killed."
+  warn "Only $ram_gb GB of memory. Lower MAVI_JOBS if the build gets killed."
 fi
 
 if [[ $container -eq 1 ]]; then
