@@ -121,7 +121,8 @@ while grep -qxF -- "$tag" <<<"$tags"; do
 done
 title="mavi-browser ${tag#v}"
 
-"$ROOT_DIR/scripts/package.sh" "$PROFILE" --build="$count"
+# The Linux packages, also when this build was for Windows.
+MAVI_WINDOWS=0 "$ROOT_DIR/scripts/package.sh" "$PROFILE" --build="$count"
 archive="$WORK_DIR/mavi-browser-pc-$version-linux-$(uname -m).tar.xz"
 deb="$(ls "$WORK_DIR/mavi-browser-pc_$version-${count}_"*.deb)"
 rpm="$(ls "$WORK_DIR/mavi-browser-pc-$version-$count."*.rpm)"
