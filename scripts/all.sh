@@ -20,6 +20,9 @@
 #   --keep                    use the source and build that are already there,
 #                             do not fetch the source again
 #   --reset                   forget all saved answers first, the build stays
+# MAVI_JOBS=6 scripts/all.sh limits the number of parallel compile jobs. Chromium
+# needs about 4 GB of RAM per job, so use about RAM in GB / 4 (6 on a 32 GB
+# machine). Lower it if the build gets killed.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" keep="" container=1
 for arg in "$@"; do
