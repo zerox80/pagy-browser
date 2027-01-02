@@ -43,6 +43,12 @@ If you forget `--install`, the script asks at the end if it should install the b
 
 To update to the next Chromium version just run the same command again.
 
+If a build was interrupted, add `--keep` to continue with the source and build output that are already there, without fetching the source again:
+
+```bash
+scripts/all.sh --keep
+```
+
 `--install` also works with `build.sh`.
 If you already have a finished build, `scripts/package.sh` and then `scripts/install.sh` are enough.
 
