@@ -168,7 +168,7 @@ You can change some things with variables:
 | `MAVI_WORK_DIR` | Folder for the source and the build, default is `build/` |
 | `MAVI_CHANNEL` | `stable`, `beta` or `dev` |
 | `MAVI_VERSION` | A fixed version instead of the newest one |
-| `MAVI_JOBS` | Number of parallel jobs (default: at most 2 GB per job and 80 % of the RAM, limited by the CPU threads) |
+| `MAVI_JOBS` | Number of parallel jobs (default: at most 2 GB per job and 70 % of the RAM, limited by the CPU threads) |
 | `MAVI_CCACHE` | `1` forces ccache, `0` turns it off |
 | `MAVI_CONTAINER_BASE` | Base image for `--container`, default is Ubuntu 26.04 |
 

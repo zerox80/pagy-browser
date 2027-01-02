@@ -22,7 +22,7 @@
 #   --reset                   forget all saved answers first, the build stays
 # Without MAVI_JOBS the number of parallel compile jobs is picked from the CPU
 # threads and the RAM: each job may use at most 2 GB and all jobs together at
-# most 80 % of the RAM, the other 20 % stay free for the linker and the system.
+# most 70 % of the RAM, the other 30 % stay free for the linker and the system.
 # MAVI_JOBS=6 sets the number yourself.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" keep="" container=1

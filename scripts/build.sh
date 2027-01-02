@@ -20,7 +20,7 @@
 #
 # Without MAVI_JOBS the number of parallel compile jobs is picked from the CPU
 # threads and the RAM: each job may use at most 2 GB and all jobs together at
-# most 80 % of the RAM, the other 20 % stay free for the linker and the system.
+# most 70 % of the RAM, the other 30 % stay free for the linker and the system.
 # MAVI_JOBS=6 sets the number yourself.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" container=1
@@ -80,8 +80,8 @@ ram_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo)
 ram_gb=$(( ram_kb / 1024 / 1024 ))
 if [[ -z "${MAVI_JOBS:-}" ]]; then
   cpus=$(nproc)
-  # Up to 80 % of the RAM for the jobs, 2 GB each, never more jobs than CPU threads.
-  jobs=$(( (ram_kb * 80 / 100) / (2 * 1024 * 1024) ))
+  # Up to 70 % of the RAM for the jobs, 2 GB each, never more jobs than CPU threads.
+  jobs=$(( (ram_kb * 70 / 100) / (2 * 1024 * 1024) ))
   [[ $jobs -ge 1 ]] || jobs=1
   [[ $jobs -le $cpus ]] || jobs=$cpus
   MAVI_JOBS=$jobs
