@@ -2,6 +2,8 @@
 # Checks GitHub for a newer Linux release and stages it next to the installed
 # browser. The launcher swaps it in on the next start.
 #
+# When an update is ready, the desktop gets a notification (notify-send).
+#
 # MAVI_NO_UPDATE=1 in the environment turns the check off.
 # MAVI_UPDATE_BASE overrides the release download URL, MAVI_UPDATE_DEBUG=1
 # prints why an update stopped.
@@ -10,6 +12,19 @@ set -u
 
 debug() { [ -z "${MAVI_UPDATE_DEBUG:-}" ] || printf 'update: %s\n' "$*" >&2; }
 stop() { debug "$*"; exit 0; }
+
+# Tells the user that an update is waiting, if the desktop shows notifications.
+notify() {  # <tag>
+  command -v notify-send >/dev/null 2>&1 || return 0
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+    de*) notice_title="mavi-browser ${1#v} ist geladen"
+         notice_text="Das Update wird beim nächsten Start des Browsers verwendet." ;;
+    *) notice_title="mavi-browser ${1#v} is downloaded"
+       notice_text="The update is used the next time the browser starts." ;;
+  esac
+  notify-send --app-name=mavi-browser --icon=mavi-browser-pc \
+    --hint=int:transient:0 "$notice_title" "$notice_text" >/dev/null 2>&1 || true
+}
 
 app=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 0
 parent=$(dirname -- "$app")
@@ -138,3 +153,4 @@ printf 'TAG=%s\nVERSION=%s\nBUILD=%s\n' "$tag" "$version" "$build" > "$staging/m
 rm -rf "${app}.update"
 mv "$staging" "${app}.update" || { rm -rf "$staging"; exit 0; }
 debug "staged $tag"
+notify "$tag"

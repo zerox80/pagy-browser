@@ -7,6 +7,7 @@
 # MAVI_UPDATE_DEBUG=1 writes a log next to the state file.
 # The installer puts this script and the key next to chrome.dll, in the folder
 # of the version. The browser is in the folder above.
+# When an update is downloaded or installed, Windows shows a notification.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -28,6 +29,52 @@ function Write-DebugLog($Message) {
 function Get-File($Url, $Destination) {
   $Headers = @{ 'User-Agent' = 'mavi-browser-pc' }
   Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Destination -Headers $Headers -TimeoutSec 30
+}
+
+function Test-BrowserRunning {
+  $Running = @(Get-Process -Name chrome -ErrorAction SilentlyContinue |
+    Where-Object {
+      $ProcPath = $null
+      try { $ProcPath = $_.Path } catch {}
+      $ProcPath -and $ProcPath.StartsWith($AppDir, [StringComparison]::OrdinalIgnoreCase)
+    })
+  return $Running.Count -gt 0
+}
+
+# The id under which Windows knows the browser, it is on its shortcuts.
+function Get-AppId {
+  $Shell = New-Object -ComObject Shell.Application
+  $Wsh = New-Object -ComObject WScript.Shell
+  $Menus = @((Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'),
+    (Join-Path $env:ALLUSERSPROFILE 'Microsoft\Windows\Start Menu\Programs'))
+  foreach ($Menu in $Menus) {
+    if (-not (Test-Path -LiteralPath $Menu)) { continue }
+    foreach ($Item in $Shell.Namespace($Menu).Items()) {
+      if ($Item.Path -notlike '*.lnk') { continue }
+      if (($Wsh.CreateShortcut($Item.Path)).TargetPath -eq (Join-Path $AppDir 'chrome.exe')) {
+        $Id = $Item.ExtendedProperty('System.AppUserModel.ID')
+        if ($Id) { return $Id }
+      }
+    }
+  }
+  return 'mavi-browser'
+}
+
+# Shows a notification with the name and the icon of the browser.
+function Show-Notice($Title, $Text) {
+  try {
+    [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+    $Xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(
+      [Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+    $Lines = $Xml.GetElementsByTagName('text')
+    [void]$Lines.Item(0).AppendChild($Xml.CreateTextNode($Title))
+    [void]$Lines.Item(1).AppendChild($Xml.CreateTextNode($Text))
+    $Toast = New-Object Windows.UI.Notifications.ToastNotification $Xml
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier((Get-AppId)).Show($Toast)
+  } catch {
+    Write-DebugLog ('no notification: ' + $_.Exception.Message)
+  }
 }
 
 function Main {
@@ -137,22 +184,30 @@ function Main {
       return
     }
 
+    $Number = $Fields['TAG'].TrimStart('v')
+    $German = (Get-UICulture).Name -like 'de*'
+
     # Wait until this installation is closed, an installer cannot replace it.
-    while ($true) {
-      $Running = @(Get-Process -Name chrome -ErrorAction SilentlyContinue |
-        Where-Object {
-          $ProcPath = $null
-          try { $ProcPath = $_.Path } catch {}
-          $ProcPath -and $ProcPath.StartsWith($AppDir, [StringComparison]::OrdinalIgnoreCase)
-        })
-      if ($Running.Count -eq 0) { break }
-      Start-Sleep -Seconds 5
+    if (Test-BrowserRunning) {
+      if ($German) {
+        Show-Notice "mavi-browser $Number ist geladen" 'Das Update wird installiert, sobald der Browser geschlossen ist.'
+      } else {
+        Show-Notice "mavi-browser $Number is downloaded" 'The update is installed as soon as the browser is closed.'
+      }
+      while (Test-BrowserRunning) {
+        Start-Sleep -Seconds 5
+      }
     }
 
     Write-DebugLog ('installing ' + $Fields['TAG'])
     $Proc = Start-Process -FilePath $AssetPath -ArgumentList '--do-not-launch-chrome' -PassThru -Wait
     if ($Proc.ExitCode -eq 0 -or $Proc.ExitCode -eq 3010) {
       Set-Content -LiteralPath $TagPath -Value $Fields['TAG'] -NoNewline
+      if ($German) {
+        Show-Notice "mavi-browser $Number wurde installiert" 'Das Update ist beim nächsten Start des Browsers aktiv.'
+      } else {
+        Show-Notice "mavi-browser $Number is installed" 'The update is used the next time the browser starts.'
+      }
     } else {
       Write-DebugLog ('installer exit code ' + $Proc.ExitCode)
     }

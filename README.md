@@ -185,10 +185,12 @@ You can switch later, but then everything is compiled once more.
 The installed browser checks GitHub Releases once a day in the background when it starts.
 If there is a newer release, it downloads and checks the signed manifest and the SHA-256 of the archive, unpacks it next to the installation and swaps it in on the next start.
 Only the user-local installation from `scripts/install.sh` updates itself; system packages in `/opt` are left to the package manager.
+When an update is ready, the desktop shows a notification with `notify-send`, if that tool is installed.
 `MAVI_NO_UPDATE=1` turns the check off.
 
 For Windows the browser starts a hidden PowerShell script once a day when it starts.
 It verifies the signed manifest and the SHA-256 of the installer, waits until the browser is closed and runs the installer silently for the current user.
+Windows shows a notification after the download and another one after the installation.
 `MAVI_NO_UPDATE=1` turns it off there too.
 With `MAVI_UPDATE_DEBUG=1` in the environment both write down why they stopped: Linux on stderr, Windows into `update.log` next to the release tag in `%LOCALAPPDATA%\mavi-browser-pc`.
 
