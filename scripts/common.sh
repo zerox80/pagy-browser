@@ -300,7 +300,9 @@ container_run() {  # <image> <command...>
   win_zip="$(windows_zip 2>/dev/null || true)"
   if [[ "$WINDOWS" -eq 1 || -n "$win_zip" ]]; then
     [[ -e /dev/fuse ]] || die "Building for Windows needs /dev/fuse on this machine."
-    devices+=(--device /dev/fuse)
+    # ciopfs mounts the Windows toolchain files with FUSE. Rootless Podman
+    # needs SYS_ADMIN inside its user namespace for that.
+    devices+=(--device /dev/fuse --cap-add SYS_ADMIN)
   fi
   case "$WORK_DIR" in
     "$ROOT_DIR" | "$ROOT_DIR"/*) ;;
