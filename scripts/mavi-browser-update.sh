@@ -48,6 +48,8 @@ esac
 base="${MAVI_UPDATE_BASE:-https://github.com/zerox80/mavi-browser-pc/releases/latest/download}"
 manifest_name="mavi-browser-pc-linux-$arch.json"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/mavi-browser-pc"
+state_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mavi-browser-pc"
+pending_update="$state_dir/update-available"
 mkdir -p "$cache" || stop "could not create $cache"
 
 lock="$cache/update.lock"
@@ -61,8 +63,10 @@ else
 fi
 
 tmp=$(mktemp -d "$cache/download.XXXXXX") || exit 0
+pending_tmp=
 cleanup() {
   rm -rf "$tmp"
+  [ -z "$pending_tmp" ] || rm -f "$pending_tmp"
   [ -z "$lf" ] || rmdir "$lock" 2>/dev/null
 }
 trap cleanup EXIT
@@ -152,5 +156,21 @@ fi
 printf 'TAG=%s\nVERSION=%s\nBUILD=%s\n' "$tag" "$version" "$build" > "$staging/mavi-version"
 rm -rf "${app}.update"
 mv "$staging" "${app}.update" || { rm -rf "$staging"; exit 0; }
+
+# Publish the tag only after the staged update is complete. The temporary file
+# is in the same directory, so mv replaces the marker atomically.
+if mkdir -p "$state_dir" 2>/dev/null; then
+  pending_tmp=$(mktemp "$state_dir/.update-available.XXXXXX") || pending_tmp=
+  if [ -n "$pending_tmp" ] &&
+    printf '%s\n' "$tag" > "$pending_tmp" &&
+    mv -f "$pending_tmp" "$pending_update"; then
+    pending_tmp=
+  else
+    debug "could not write $pending_update"
+  fi
+else
+  debug "could not create $state_dir"
+fi
+
 debug "staged $tag"
 notify "$tag"

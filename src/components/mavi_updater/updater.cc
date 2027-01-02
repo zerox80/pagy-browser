@@ -3,19 +3,26 @@
 
 #include "components/mavi_updater/updater.h"
 
-#include "build/build_config.h"
-
-#if BUILDFLAG(IS_WIN)
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 
-#include "base/command_line.h"
-#include "base/containers/span.h"
 #include "base/environment.h"
-#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/path_service.h"
+#include "base/strings/string_util.h"
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_LINUX)
+#include "base/nix/xdg_util.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/strings/string_number_conversions.h"
@@ -24,19 +31,72 @@
 #endif
 
 namespace mavi_updater {
-
-#if BUILDFLAG(IS_WIN)
 namespace {
 
-// The folder of the release tag and the update check, next to the browser.
+constexpr size_t kMaxPendingUpdateFileSize = 128;
+constexpr size_t kMaxReleaseTagLength = 64;
+
+// The folder shared with the Linux and Windows update scripts.
 base::FilePath StateDir() {
+#if BUILDFLAG(IS_WIN)
   base::FilePath local_app_data;
   if (!base::PathService::Get(base::DIR_LOCAL_APP_DATA, &local_app_data)) {
     return base::FilePath();
   }
   return local_app_data.AppendASCII("mavi-browser-pc");
+#elif BUILDFLAG(IS_LINUX)
+  std::unique_ptr<base::Environment> env = base::Environment::Create();
+  if (!env) {
+    return base::FilePath();
+  }
+  return base::nix::GetXDGDirectory(env.get(), base::nix::kXdgConfigHomeEnvVar,
+                                    base::nix::kDotConfigDir)
+      .AppendASCII("mavi-browser-pc");
+#else
+  return base::FilePath();
+#endif
 }
 
+bool IsValidReleaseTag(std::string_view tag) {
+  // Release tags are v<major>.<minor>.<build>.<patch>, with an optional
+  // -<rebuild> suffix, for example v159.0.8154.112-2.
+  if (tag.size() < 8 || tag.size() > kMaxReleaseTagLength || tag[0] != 'v') {
+    return false;
+  }
+
+  size_t pos = 1;
+  for (int component = 0; component < 4; ++component) {
+    const size_t first_digit = pos;
+    while (pos < tag.size() && base::IsAsciiDigit(tag[pos])) {
+      ++pos;
+    }
+    if (pos == first_digit) {
+      return false;
+    }
+    if (component < 3) {
+      if (pos == tag.size() || tag[pos] != '.') {
+        return false;
+      }
+      ++pos;
+    }
+  }
+
+  if (pos == tag.size()) {
+    return true;
+  }
+  if (tag[pos] != '-') {
+    return false;
+  }
+
+  ++pos;
+  const size_t first_build_digit = pos;
+  while (pos < tag.size() && base::IsAsciiDigit(tag[pos])) {
+    ++pos;
+  }
+  return pos == tag.size() && pos != first_build_digit;
+}
+
+#if BUILDFLAG(IS_WIN)
 // With MAVI_UPDATE_DEBUG=1 in the environment the browser writes to update.log
 // there, like the PowerShell script does.
 void DebugLog(const base::FilePath& state_dir, std::string_view line) {
@@ -55,9 +115,30 @@ void DebugLog(const base::FilePath& state_dir, std::string_view line) {
     log.WriteAtCurrentPosAndCheck(base::as_byte_span(text));
   }
 }
+#endif
 
 }  // namespace
-#endif
+
+std::string GetPendingUpdateTag() {
+  const base::FilePath state_dir = StateDir();
+  if (state_dir.empty()) {
+    return std::string();
+  }
+
+  std::string contents;
+  if (!base::ReadFileToStringWithMaxSize(
+          state_dir.AppendASCII("update-available"), &contents,
+          kMaxPendingUpdateFileSize)) {
+    return std::string();
+  }
+
+  const std::string_view tag =
+      base::TrimWhitespaceASCII(contents, base::TRIM_ALL);
+  if (!IsValidReleaseTag(tag)) {
+    return std::string();
+  }
+  return std::string(tag);
+}
 
 void MaybeStartUpdateCheck() {
 #if BUILDFLAG(IS_WIN)

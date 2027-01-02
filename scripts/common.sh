@@ -117,6 +117,7 @@ if [ -w "\$(dirname "\$app")" ]; then
     if mv "\$app" "\$app.old"; then
       if mv "\$app.update" "\$app"; then
         rm -rf "\$app.old"
+        rm -f "\$config/mavi-browser-pc/update-available"
       else
         mv "\$app.old" "\$app"
       fi

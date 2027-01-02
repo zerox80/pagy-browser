@@ -4,7 +4,13 @@
 #ifndef COMPONENTS_MAVI_UPDATER_UPDATER_H_
 #define COMPONENTS_MAVI_UPDATER_UPDATER_H_
 
+#include <string>
+
 namespace mavi_updater {
+
+// Returns the validated release tag from the pending-update marker, or an
+// empty string if no readable, valid marker exists.
+std::string GetPendingUpdateTag();
 
 // Starts the Windows update check once per process, in the background.
 void MaybeStartUpdateCheck();

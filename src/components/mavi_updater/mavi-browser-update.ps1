@@ -15,6 +15,7 @@ $ProgressPreference = 'SilentlyContinue'
 $StateDir = Join-Path $env:LOCALAPPDATA 'mavi-browser-pc'
 $LogPath = Join-Path $StateDir 'update.log'
 $TagPath = Join-Path $StateDir 'release-tag'
+$UpdateAvailablePath = Join-Path $StateDir 'update-available'
 $AppDir = Split-Path -Parent $PSScriptRoot
 
 function Write-DebugLog($Message) {
@@ -184,6 +185,9 @@ function Main {
       return
     }
 
+    # The browser reads this marker itself, independently of Windows toasts.
+    Set-Content -LiteralPath $UpdateAvailablePath -Value $Fields['TAG'] -NoNewline
+
     $Number = $Fields['TAG'].TrimStart('v')
     $German = (Get-UICulture).Name -like 'de*'
 
@@ -202,6 +206,13 @@ function Main {
     Write-DebugLog ('installing ' + $Fields['TAG'])
     $Proc = Start-Process -FilePath $AssetPath -ArgumentList '--do-not-launch-chrome' -PassThru -Wait
     if ($Proc.ExitCode -eq 0 -or $Proc.ExitCode -eq 3010) {
+      try {
+        if (Test-Path -LiteralPath $UpdateAvailablePath) {
+          Remove-Item -LiteralPath $UpdateAvailablePath -Force -ErrorAction Stop
+        }
+      } catch {
+        Write-DebugLog ('could not remove pending marker: ' + $_.Exception.Message)
+      }
       Set-Content -LiteralPath $TagPath -Value $Fields['TAG'] -NoNewline
       if ($German) {
         Show-Notice "mavi-browser $Number wurde installiert" 'Das Update ist beim nächsten Start des Browsers aktiv.'

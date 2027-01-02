@@ -1,0 +1,230 @@
+diff --git a/chrome/browser/ui/infobars/browser_infobar_registry.cc b/chrome/browser/ui/infobars/browser_infobar_registry.cc
+index 10c2284738..858be47500 100644
+--- a/chrome/browser/ui/infobars/browser_infobar_registry.cc
++++ b/chrome/browser/ui/infobars/browser_infobar_registry.cc
+@@ -598,6 +598,17 @@ void RegisterInfoBars() {
+             .Build();
+     browser_infobar_manager->Register(std::move(spec));
+   }
++
++  // Do not gate this on IsInfoBarMigrated(): that feature is disabled by
++  // default and must not hide the mavi-browser update infobar.
++  auto spec = InfoBarSpec::Builder(
++                  InfoBarDelegate::MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE)
++                  // The localized message comes via InfoBarShowParams.
++                  .SetIcon(vector_icons::kProductRefreshIcon)
++                  .SetScope(InfoBarScope::kGlobal)
++                  .SetExpireOnNavigation(false)
++                  .Build();
++  browser_infobar_manager->Register(std::move(spec));
+ }
+ 
+ void RegisterPreProfileInitInfoBars() {
+diff --git a/chrome/browser/ui/views/BUILD.gn b/chrome/browser/ui/views/BUILD.gn
+index 9310ab90af..f756833912 100644
+--- a/chrome/browser/ui/views/BUILD.gn
++++ b/chrome/browser/ui/views/BUILD.gn
+@@ -1304,6 +1304,7 @@ source_set("chrome_browser_main_extra_parts_views") {
+     "//chrome/app:generated_resources",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/bookmarks",
++    "//chrome/browser/infobars",
+     "//chrome/browser/net",
+     "//chrome/browser/ui:simple_message_box_headers",
+     "//chrome/browser/ui/bookmarks",
+@@ -1314,6 +1315,7 @@ source_set("chrome_browser_main_extra_parts_views") {
+     "//chrome/common:constants",
+     "//components/constrained_window",
+     "//components/infobars/core",
++    "//components/mavi_updater",
+     "//components/media_router/browser",
+     "//components/strings:components_strings",
+     "//components/ui_devtools",
+diff --git a/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.cc b/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.cc
+index 28391f6495..9494abcaef 100644
+--- a/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.cc
++++ b/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.cc
+@@ -4,17 +4,24 @@
+ 
+ #include "chrome/browser/ui/views/chrome_browser_main_extra_parts_views.h"
+ 
++#include <string>
+ #include <utility>
+ 
+ #include "base/command_line.h"
+ #include "base/functional/bind.h"
++#include "base/location.h"
+ #include "base/path_service.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/timer/timer.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
+ #include "build/buildflag.h"
+ #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
+ #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/infobars/browser_infobar_manager.h"
++#include "chrome/browser/infobars/infobar_spec.h"
+ #include "chrome/browser/net/system_network_context_manager.h"
+ #include "chrome/browser/ui/infobars/browser_infobar_registry.h"
+ #include "chrome/browser/ui/views/bookmarks/bookmark_account_storage_move_dialog.h"
+@@ -27,6 +34,7 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "components/constrained_window/constrained_window_views.h"
+ #include "components/infobars/core/infobar_delegate.h"
++#include "components/mavi_updater/updater.h"
+ #include "components/media_router/browser/media_router_dialog_controller.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "components/ui_devtools/devtools_server.h"
+@@ -68,6 +76,41 @@ namespace {
+ // Owned by ChromeBrowserMainParts.
+ ChromeBrowserMainExtraPartsViews* g_main_parts_views = nullptr;
+ 
++bool IsGermanLocale(const std::string& locale) {
++  return locale == "de" ||
++         base::StartsWith(locale, "de-",
++                          base::CompareCase::INSENSITIVE_ASCII) ||
++         base::StartsWith(locale, "de_", base::CompareCase::INSENSITIVE_ASCII);
++}
++
++std::u16string PendingUpdateMessage(const std::string& tag) {
++  std::string locale;
++  if (g_browser_process) {
++    locale = g_browser_process->GetApplicationLocale();
++  }
++  const bool german = IsGermanLocale(locale);
++  const std::string version = tag.substr(1);
++
++#if BUILDFLAG(IS_WIN)
++  if (german) {
++    return base::UTF8ToUTF16("mavi-browser Update " + version +
++                             " geladen – Das Update wird nach dem Schließen "
++                             "des Browsers installiert.");
++  }
++  return base::UTF8ToUTF16(
++      "mavi-browser update " + version +
++      " downloaded – it will be installed after you close the browser.");
++#else
++  if (german) {
++    return base::UTF8ToUTF16(
++        "mavi-browser Update " + version +
++        " geladen – Browser neu starten, um es zu installieren.");
++  }
++  return base::UTF8ToUTF16("mavi-browser update " + version +
++                           " downloaded – restart the browser to install it.");
++#endif
++}
++
+ }  // namespace
+ 
+ ChromeBrowserMainExtraPartsViews::ChromeBrowserMainExtraPartsViews() {
+@@ -196,9 +239,51 @@ void ChromeBrowserMainExtraPartsViews::PostBrowserStart() {
+           UpgradeDetector::GetInstance());
+ 
+   infobars::RegisterInfoBars();
++
++  pending_update_timer_.Start(
++      FROM_HERE, base::Seconds(30), this,
++      &ChromeBrowserMainExtraPartsViews::CheckPendingUpdate);
++  CheckPendingUpdate();
++}
++
++void ChromeBrowserMainExtraPartsViews::CheckPendingUpdate() {
++  std::string tag = mavi_updater::GetPendingUpdateTag();
++  if (tag == pending_update_tag_) {
++    return;
++  }
++
++  auto* manager = infobars::BrowserInfoBarManager::From(g_browser_process);
++  if (!manager) {
++    if (tag.empty()) {
++      pending_update_tag_.clear();
++    }
++    return;
++  }
++
++  if (tag.empty()) {
++    if (!pending_update_tag_.empty()) {
++      manager->Hide(
++          infobars::InfoBarDelegate::MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE);
++    }
++    pending_update_tag_.clear();
++    return;
++  }
++
++  // Replace the previous release's infobar before arming the new one.
++  manager->Hide(
++      infobars::InfoBarDelegate::MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE);
++  infobars::InfoBarShowParams params;
++  params.message_text = PendingUpdateMessage(tag);
++  if (manager->ShowGlobally(
++          infobars::InfoBarDelegate::MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE,
++          std::move(params))) {
++    pending_update_tag_ = std::move(tag);
++  }
+ }
+ 
+ void ChromeBrowserMainExtraPartsViews::PostMainMessageLoopRun() {
++  pending_update_timer_.Stop();
++
+   // The relaunch notification controller acts on timer-based events. Tear it
+   // down explicitly here to avoid a case where such an event arrives during
+   // shutdown.
+diff --git a/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.h b/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.h
+index 6b84def53d..e5621237c7 100644
+--- a/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.h
++++ b/chrome/browser/ui/views/chrome_browser_main_extra_parts_views.h
+@@ -6,7 +6,9 @@
+ #define CHROME_BROWSER_UI_VIEWS_CHROME_BROWSER_MAIN_EXTRA_PARTS_VIEWS_H_
+ 
+ #include <memory>
++#include <string>
+ 
++#include "base/timer/timer.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/chrome_browser_main_extra_parts.h"
+ #include "ui/views/layout/layout_provider.h"
+@@ -51,6 +53,8 @@ class ChromeBrowserMainExtraPartsViews : public ChromeBrowserMainExtraParts {
+   void PostMainMessageLoopRun() override;
+ 
+  private:
++  void CheckPendingUpdate();
++
+   // An owning pointer to the views delegate. This may be nullptr if another
+   // class creates the global ViewsDelegate instance before us (test only).
+   std::unique_ptr<views::ViewsDelegate> views_delegate_;
+@@ -66,6 +70,9 @@ class ChromeBrowserMainExtraPartsViews : public ChromeBrowserMainExtraParts {
+   // Manages the relaunch notification prompts.
+   std::unique_ptr<RelaunchNotificationController>
+       relaunch_notification_controller_;
++
++  std::string pending_update_tag_;
++  base::RepeatingTimer pending_update_timer_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_CHROME_BROWSER_MAIN_EXTRA_PARTS_VIEWS_H_
+diff --git a/components/infobars/core/infobar_delegate.h b/components/infobars/core/infobar_delegate.h
+index 1c9709d0e8..fc1ccbc305 100644
+--- a/components/infobars/core/infobar_delegate.h
++++ b/components/infobars/core/infobar_delegate.h
+@@ -218,6 +218,7 @@ class InfoBarDelegate {
+     FORMS_AI_PRIVATE_INFERENCE_INFOBAR_DELEGATE_IOS = 138,
+     PASSWORD_SAVED_INFOBAR_DELEGATE_IOS = 139,
+     CONTEXTUAL_CUE_INFOBAR_DELEGATE_IOS = 140,
++    MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE = 141,
+   };
+   // LINT.ThenChange(//tools/metrics/histograms/metadata/browser/enums.xml:InfoBarIdentifier)
+ 
+diff --git a/tools/metrics/histograms/metadata/browser/enums.xml b/tools/metrics/histograms/metadata/browser/enums.xml
+index 2347dfa547..d51c1d86c0 100644
+--- a/tools/metrics/histograms/metadata/browser/enums.xml
++++ b/tools/metrics/histograms/metadata/browser/enums.xml
+@@ -373,6 +373,7 @@ chromium-metrics-reviews@google.com.
+   <int value="138" label="FORMS_AI_PRIVATE_INFERENCE_INFOBAR_DELEGATE_IOS"/>
+   <int value="139" label="PASSWORD_SAVED_INFOBAR_DELEGATE_IOS"/>
+   <int value="140" label="CONTEXTUAL_CUE_INFOBAR_DELEGATE_IOS"/>
++  <int value="141" label="MAVI_UPDATE_AVAILABLE_INFOBAR_DELEGATE"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//components/infobars/core/infobar_delegate.h:InfoBarIdentifier) -->
