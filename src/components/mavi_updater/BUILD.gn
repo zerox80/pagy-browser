@@ -6,5 +6,8 @@ static_library("mavi_updater") {
     "updater.cc",
     "updater.h",
   ]
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//components/version_info",
+  ]
 }

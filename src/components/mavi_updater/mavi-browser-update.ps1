@@ -5,6 +5,8 @@
 # It is started hidden by the browser at most once a day. MAVI_NO_UPDATE=1
 # turns it off, MAVI_UPDATE_BASE overrides the download URL and
 # MAVI_UPDATE_DEBUG=1 writes a log next to the state file.
+# The installer puts this script and the key next to chrome.dll, in the folder
+# of the version. The browser is in the folder above.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -12,6 +14,7 @@ $ProgressPreference = 'SilentlyContinue'
 $StateDir = Join-Path $env:LOCALAPPDATA 'mavi-browser-pc'
 $LogPath = Join-Path $StateDir 'update.log'
 $TagPath = Join-Path $StateDir 'release-tag'
+$AppDir = Split-Path -Parent $PSScriptRoot
 
 function Write-DebugLog($Message) {
   if ($env:MAVI_UPDATE_DEBUG) {
@@ -89,7 +92,7 @@ function Main {
     if ($Fields['SHA'] -notmatch '^[0-9a-fA-F]{64}$') { return }
     if ($Fields['BUILD'] -notmatch '^[0-9]+$') { return }
 
-    $ChromeExe = Join-Path $PSScriptRoot 'chrome.exe'
+    $ChromeExe = Join-Path $AppDir 'chrome.exe'
     if (-not (Test-Path -LiteralPath $ChromeExe)) { return }
     $LocalVersion = (Get-Item -LiteralPath $ChromeExe).VersionInfo.ProductVersion
     if (-not $LocalVersion) {
@@ -140,7 +143,7 @@ function Main {
         Where-Object {
           $ProcPath = $null
           try { $ProcPath = $_.Path } catch {}
-          $ProcPath -and $ProcPath.StartsWith($PSScriptRoot, [StringComparison]::OrdinalIgnoreCase)
+          $ProcPath -and $ProcPath.StartsWith($AppDir, [StringComparison]::OrdinalIgnoreCase)
         })
       if ($Running.Count -eq 0) { break }
       Start-Sleep -Seconds 5

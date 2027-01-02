@@ -189,9 +189,12 @@ Only the user-local installation from `scripts/install.sh` updates itself; syste
 
 For Windows the browser starts a hidden PowerShell script once a day when it starts.
 It verifies the signed manifest and the SHA-256 of the installer, waits until the browser is closed and runs the installer silently for the current user.
+`MAVI_NO_UPDATE=1` turns it off there too.
+With `MAVI_UPDATE_DEBUG=1` in the environment both write down why they stopped: Linux on stderr, Windows into `update.log` next to the release tag in `%LOCALAPPDATA%\mavi-browser-pc`.
 
 Releases are signed with an RSA key, `release.sh` signs the update manifest with `~/.config/mavi-browser/update-key.pem`.
 The Linux public key is in `scripts/update-key.pub`, the Windows key in `src/components/mavi_updater/mavi-update-key.xml`, both get installed with the browser.
+On Windows the updater script and the key are in the version folder, next to `chrome.dll`, because the installer only copies that folder and `chrome.exe` from the archive.
 Keep a copy of the private key outside this machine, without it you cannot publish updates for existing installations.
 
 ## The ad blocker

@@ -67,8 +67,8 @@
  libEGL.dll: %(VersionDir)s\
  libGLESv2.dll: %(VersionDir)s\
  libLiteRtWebGpuAccelerator.dll: %(VersionDir)s\
-+mavi-browser-update.ps1: %(ChromeDir)s\
-+mavi-update-key.xml: %(ChromeDir)s\
++mavi-browser-update.ps1: %(VersionDir)s\
++mavi-update-key.xml: %(VersionDir)s\
  notification_helper.exe: %(VersionDir)s\
  optimization_guide_internal.dll: %(VersionDir)s\
  resources.pak: %(VersionDir)s\
