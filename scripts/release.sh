@@ -166,12 +166,22 @@ files+=("$manifest" "$manifest_sig")
 
 notes="$(mktemp)"
 trap 'rm -f "${notes:?}"' EXIT
+download_repo=${repo:-${wanted:-zerox80/mavi-browser-pc}}
+download_base="https://github.com/$download_repo/releases/latest/download"
 {
   echo "mavi-browser for $systems, built from Chromium $version."
   echo "Ads and trackers are blocked inside the browser, no extension needed."
   echo "I turned off the background services from Google."
   [[ "$PROFILE" != fast ]] ||
     echo "I built this one without LTO and PGO, so it is a bit slower."
+  echo
+  echo "### Download"
+  echo
+  [[ $windows -eq 0 ]] ||
+    echo "- [Windows]($download_base/$(basename "$setup"))"
+  echo "- [Linux (DEB)]($download_base/$(basename "$deb"))"
+  echo "- [Linux (RPM)]($download_base/$(basename "$rpm"))"
+  echo "- [Linux (TAR.XZ)]($download_base/$(basename "$archive"))"
   echo
   echo "### How to install it"
   echo
