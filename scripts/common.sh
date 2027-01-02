@@ -255,12 +255,13 @@ FROM ${BASE_IMAGE}
 ARG VERSION
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get -qq update && apt-get -qq install -y --no-install-recommends \
-      binutils bison bzip2 ca-certificates ccache curl file flex git gperf lld \
-      llvm locales lsb-release make patch perl pkg-config python3 rsync sudo \
+      binutils bison bzip2 ca-certificates ccache curl file flex fuse3 git \
+      gperf lld llvm locales lsb-release make patch perl pkg-config python3 rsync sudo \
       unzip wget xz-utils zip zstd \
     && curl -fsSL --retry 5 -o /tmp/deps.py \
       "https://raw.githubusercontent.com/chromium/chromium/$VERSION/build/install-build-deps.py" \
     && python3 /tmp/deps.py --no-prompt --unsupported \
+    && ln -sf fusermount3 /usr/bin/fusermount \
     && rm -rf /tmp/deps.py /var/lib/apt/lists/*
 CONTAINER
 }
@@ -268,8 +269,14 @@ CONTAINER
 # Runs a command inside the build image, with the same paths as on the host.
 container_run() {  # <image> <command...>
   local image="$1"; shift
-  local tty=() env=() mounts=(-v "$ROOT_DIR:$ROOT_DIR")
+  local tty=() env=() devices=() mounts=(-v "$ROOT_DIR:$ROOT_DIR")
   [[ ! -t 0 || ! -t 1 ]] || tty=(-t)
+  local win_zip=""
+  win_zip="$(windows_zip 2>/dev/null || true)"
+  if [[ "$WINDOWS" -eq 1 || -n "$win_zip" ]]; then
+    [[ -e /dev/fuse ]] || die "Building for Windows needs /dev/fuse on this machine."
+    devices+=(--device /dev/fuse)
+  fi
   case "$WORK_DIR" in
     "$ROOT_DIR" | "$ROOT_DIR"/*) ;;
     *) mounts+=(-v "$WORK_DIR:$WORK_DIR") ;;
@@ -282,7 +289,7 @@ container_run() {  # <image> <command...>
   done
   nice -n 10 podman run --rm -i "${tty[@]}" --init --pids-limit=-1 \
     --security-opt label=disable -e MAVI_IN_CONTAINER=1 "${env[@]}" \
-    "${mounts[@]}" -w "$ROOT_DIR" "$image" "$@"
+    "${devices[@]}" "${mounts[@]}" -w "$ROOT_DIR" "$image" "$@"
 }
 
 # The Chromium version of the source tree.
