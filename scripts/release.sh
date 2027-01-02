@@ -239,5 +239,17 @@ if [[ $yes -eq 0 ]]; then
     *) die "Nothing was uploaded." ;;
   esac
 fi
-gh release create "$tag" "${files[@]}" --repo "$repo" \
-  --title "$title" --notes-file "$notes" "${target[@]}"
+# The upload of the big files sometimes stops in the middle, GitHub then leaves a
+# draft behind. It gets removed and the whole release is tried again.
+uploaded=1
+for try in 1 2 3; do
+  if gh release create "$tag" "${files[@]}" --repo "$repo" \
+      --title "$title" --notes-file "$notes" "${target[@]}"; then
+    uploaded=0
+    break
+  fi
+  warn "The upload did not work (try $try of 3), I remove what is there and try again."
+  gh release delete "$tag" --repo "$repo" --cleanup-tag --yes >/dev/null 2>&1 || true
+  sleep 5
+done
+[[ $uploaded -eq 0 ]] || die "Could not upload the release $tag."
