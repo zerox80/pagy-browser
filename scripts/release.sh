@@ -205,7 +205,7 @@ trap 'rm -f "${notes:?}"' EXIT
     echo "Click on \"More info\" and then on \"Run anyway\"."
     echo
   fi
-  echo "There are no automatic updates, get the next version from here again."
+  echo "The browser checks GitHub Releases once a day for updates."
   echo
   echo "### Checksums (SHA-256)"
   echo
