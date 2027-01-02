@@ -18,6 +18,11 @@ CHANNEL="${MAVI_CHANNEL:-stable}"
 # Build profile, matches a file in args/. The output goes to out/<profile>.
 PROFILE="${MAVI_PROFILE:-release}"
 OUT_DIR="$SRC_DIR/out/$PROFILE"
+# 1 builds for Windows, that is the option --windows.
+WINDOWS="${MAVI_WINDOWS:-0}"
+[[ "$WINDOWS" -eq 0 ]] || OUT_DIR+="-windows"
+# The zip with the files from Microsoft belongs in here, see windows-tools.ps1.
+WINDOWS_DIR="$WORK_DIR/windows"
 
 # Exactly what is currently applied to the checkout, needed to take it out again.
 APPLIED_PATCH="$CHROMIUM_DIR/.mavi-applied.patch"
@@ -272,7 +277,7 @@ container_run() {  # <image> <command...>
   mkdir -p "$WORK_DIR"
   local var
   for var in MAVI_JOBS MAVI_CCACHE MAVI_PROFILE MAVI_VERSION MAVI_CHANNEL \
-    MAVI_WORK_DIR CCACHE_DIR CCACHE_MAXSIZE CCACHE_SLOPPINESS CCACHE_BASEDIR; do
+    MAVI_WORK_DIR MAVI_WINDOWS CCACHE_DIR CCACHE_MAXSIZE CCACHE_SLOPPINESS CCACHE_BASEDIR; do
     [[ -z "${!var+x}" ]] || env+=(-e "$var")
   done
   nice -n 10 podman run --rm -i "${tty[@]}" --init --pids-limit=-1 \
@@ -300,6 +305,7 @@ generate_build_files() {
   local args_file="$ROOT_DIR/args/$PROFILE.gn" args
   [[ -f "$args_file" ]] || die "Unknown profile '$PROFILE', there is no args/$PROFILE.gn."
   args="$(cat "$args_file")"
+  [[ "$WINDOWS" -eq 0 ]] || args+=$'\n\ntarget_os = "win"\ntarget_cpu = "x64"'
   if want_ccache; then
     need ccache
     log "Using ccache"
@@ -330,6 +336,28 @@ compile() {
 use_depot_tools() {
   [[ -x "$DEPOT_TOOLS_DIR/gclient" ]] || die "depot_tools is missing, run scripts/fetch-source.sh first."
   export PATH="$DEPOT_TOOLS_DIR:$PATH"
+}
+
+# The newest zip with the compiler files and the SDK from Microsoft.
+windows_zip() {
+  ls -t "$WINDOWS_DIR"/*.zip 2>/dev/null | head -n 1
+}
+
+# Tells the Chromium scripts to use this zip, they only know the one of Google.
+use_windows_zip() {
+  local zip hash
+  zip="$(windows_zip)" || true
+  [[ -n "$zip" ]] || die "Building for Windows needs files from Microsoft in $WINDOWS_DIR.
+       The README explains how to get them."
+  hash="$(sed -n "s/^TOOLCHAIN_HASH = '\(.*\)'.*/\1/p" "$SRC_DIR/build/vs_toolchain.py")"
+  export DEPOT_TOOLS_WIN_TOOLCHAIN_BASE_URL="$WINDOWS_DIR"
+  export "GYP_MSVS_HASH_$hash=$(basename "$zip" .zip)"
+  # Windows does not care about upper and lower case in file names, this makes a
+  # folder that works the same way.
+  need fusermount
+  python3 -c 'import ctypes; ctypes.CDLL("libfuse.so.2")' 2>/dev/null ||
+    die "libfuse 2 is missing. It is called libfuse2t64 or libfuse2 on Debian and
+       Ubuntu, fuse-libs on Fedora and sys-fs/fuse:0 on Gentoo."
 }
 
 need_source() {

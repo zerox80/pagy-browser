@@ -38,10 +38,12 @@ index f8363d5..9efd263 100644
  COMPANY_SHORTNAME=The Chromium Authors
 -PRODUCT_FULLNAME=Chromium
 -PRODUCT_SHORTNAME=Chromium
+-PRODUCT_INSTALLER_FULLNAME=Chromium Installer
+-PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
 +PRODUCT_FULLNAME=mavi-browser
 +PRODUCT_SHORTNAME=mavi-browser
- PRODUCT_INSTALLER_FULLNAME=Chromium Installer
- PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
++PRODUCT_INSTALLER_FULLNAME=mavi-browser Installer
++PRODUCT_INSTALLER_SHORTNAME=mavi-browser Installer
  COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
 diff --git a/chrome/common/chrome_paths_linux.cc b/chrome/common/chrome_paths_linux.cc
 index e8dd514..d491440 100644

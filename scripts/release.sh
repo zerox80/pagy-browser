@@ -8,18 +8,21 @@
 #   scripts/release.sh [release|fast] --yes      does not ask
 #   scripts/release.sh --setup                   only picks the repository
 #
+# --windows adds the installer from a finished build for Windows.
+#
 # --github=name/repository or MAVI_REPO pick the repository, otherwise it is the
 # one of this folder. If there is none the script asks and remembers the answer.
 # A no is remembered too, then nothing is uploaded until you use --reset or
 # --github=name/repository. --reset forgets all saved answers first and works with
 # everything above, the build stays.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
-dry_run=0 yes=0 setup=0 reset=0 named=0 wanted="${MAVI_REPO:-}"
+dry_run=0 yes=0 setup=0 reset=0 named=0 windows=0 wanted="${MAVI_REPO:-}"
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry_run=1 ;;
     --yes) yes=1 ;;
     --setup) setup=1 ;;
+    --windows) windows=1 ;;
     --reset) reset=1 ;;
     --github) ;;
     --github=*) wanted="${arg#*=}" named=1 ;;
@@ -121,11 +124,18 @@ title="mavi-browser ${tag#v}"
 archive="$WORK_DIR/mavi-browser-pc-$version-linux-$(uname -m).tar.xz"
 deb="$(ls "$WORK_DIR/mavi-browser-pc_$version-${count}_"*.deb)"
 rpm="$(ls "$WORK_DIR/mavi-browser-pc-$version-$count."*.rpm)"
+files=("$archive" "$archive.sha256" "$deb" "$rpm") systems="Linux ($(uname -m))"
+if [[ $windows -eq 1 ]]; then
+  MAVI_WINDOWS=1 "$ROOT_DIR/scripts/package.sh" "$PROFILE"
+  setup="$WORK_DIR/mavi-browser-pc-$version-windows-x64-setup.exe"
+  [[ -f "$setup" ]] || die "The build for Windows is not version $version, run scripts/build.sh --windows again."
+  files+=("$setup") systems+=" and Windows (x64)"
+fi
 
 notes="$(mktemp)"
 trap 'rm -f "${notes:?}"' EXIT
 {
-  echo "mavi-browser for Linux ($(uname -m)), built from Chromium $version."
+  echo "mavi-browser for $systems, built from Chromium $version."
   echo "Ads and trackers are blocked inside the browser, no extension needed."
   echo "I turned off the background services from Google."
   [[ "$PROFILE" != fast ]] ||
@@ -158,6 +168,12 @@ trap 'rm -f "${notes:?}"' EXIT
   echo "./$(basename "$archive" .tar.xz)/chrome"
   echo '```'
   echo
+  if [[ $windows -eq 1 ]]; then
+    echo "Windows: start \`$(basename "$setup")\`, it installs the browser for your user."
+    echo "I did not sign it, so Windows shows a warning first."
+    echo "Click on \"More info\" and then on \"Run anyway\"."
+    echo
+  fi
   echo "There are no automatic updates, get the next version from here again."
   echo
   echo "### Checksums (SHA-256)"
@@ -165,13 +181,14 @@ trap 'rm -f "${notes:?}"' EXIT
   echo '```'
   cat "$archive.sha256"
   (cd "$WORK_DIR" && sha256sum "$(basename "$deb")" "$(basename "$rpm")")
+  [[ $windows -eq 0 ]] || cat "$setup.sha256"
   echo '```'
 } > "$notes"
 
 log "Release $tag"
 echo "  Repository  ${repo:-none yet}${visibility:+ (${visibility,,})}"
 echo "  Title       $title"
-for file in "$archive" "$deb" "$rpm"; do
+for file in "${files[@]}"; do
   echo "  File        $(basename "$file"), $(du -h "$file" | cut -f1)"
 done
 echo
@@ -190,5 +207,5 @@ if [[ $yes -eq 0 ]]; then
     *) die "Nothing was uploaded." ;;
   esac
 fi
-gh release create "$tag" "$archive" "$archive.sha256" "$deb" "$rpm" --repo "$repo" \
+gh release create "$tag" "${files[@]}" --repo "$repo" \
   --title "$title" --notes-file "$notes" "${target[@]}"

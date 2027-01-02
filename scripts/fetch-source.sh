@@ -4,11 +4,14 @@
 #   scripts/fetch-source.sh                  newest version of the channel
 #   scripts/fetch-source.sh 159.0.8154.112   exactly this version
 #
+# If there is a zip in build/windows, it also gets everything for --windows.
+#
 # Options:
 #   --container      download and run the hooks in a Podman container with all
 #                    build dependencies installed (default), the files stay
 #                    on the host
 #   --no-container   download and run the hooks directly on this machine
+#   --windows        get everything needed to build for Windows too
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 container=1
 version=""
@@ -16,6 +19,7 @@ for arg in "$@"; do
   case "$arg" in
     --container) container=1 ;;
     --no-container) container=0 ;;
+    --windows) export MAVI_WINDOWS=1 ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) [[ -z "$version" ]] || { echo "Too many versions given." >&2; exit 1; }
        version="$arg" ;;
@@ -70,6 +74,10 @@ solutions = [
   },
 ]
 GCLIENT
+# Once the files from Microsoft are there, also get what Windows needs.
+if [[ "$WINDOWS" -eq 1 || -n "$(windows_zip)" ]]; then
+  echo 'target_os = ["win"]' >> "$CHROMIUM_DIR/.gclient"
+fi
 
 # Take our changes out again, otherwise the version switch would hit conflicts.
 "$ROOT_DIR/scripts/apply-patches.sh" --revert
@@ -86,6 +94,7 @@ log "Fetching dependencies (this is the long part)"
 cd "$CHROMIUM_DIR"
 gclient sync --no-history --nohooks -D --force --reset
 log "Running hooks (compiler, sysroot, profiles)"
+! grep -q '^target_os' .gclient || use_windows_zip
 gclient runhooks
 
 log "Source ready: $SRC_DIR"

@@ -73,6 +73,31 @@ You do not need `dpkg` or `rpmbuild` for that, only `readelf` (part of `binutils
 The packages put the browser into `/opt/mavi-browser-pc` and add a menu entry and the command `mavi-browser-pc`.
 They are not signed and there is no package source, so updates have to be installed by hand.
 
+### For Windows
+
+Linux can also build the browser for Windows, but it needs a few files from Microsoft for that.
+They are not free to share, so everyone has to pack them once on a Windows computer or in a VM.
+Copy `scripts/windows-tools.ps1` over there and run it in a PowerShell as administrator:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows-tools.ps1 -AcceptLicense
+```
+
+It installs Visual Studio Community and the Windows SDK, `-AcceptLicense` means that you accept the [license terms](https://visualstudio.microsoft.com/license-terms/) of Microsoft.
+At the end there is a zip in `C:\mavi-windows-tools`, copy that to `build/windows` on the Linux computer.
+
+Then build it:
+
+```bash
+scripts/all.sh --windows
+```
+
+The result is an installer, `build/mavi-browser-pc-…-windows-x64-setup.exe`.
+It installs the browser only for the current user and needs no administrator.
+It is not signed, so Windows shows a warning at the first start.
+
+The container image includes libfuse 2 for this. If you build with `--no-container`, libfuse 2 and `fusermount` have to be installed on the host: `libfuse2t64` or `libfuse2` on Debian and Ubuntu, `fuse-libs` on Fedora and `sys-fs/fuse:0` on Gentoo.
+
 ### Publish it as a GitHub release
 
 ```bash
@@ -90,6 +115,7 @@ For this [gh](https://cli.github.com) has to be installed and logged in (`gh aut
 
 `--github` also works with `build.sh`.
 `scripts/release.sh` uploads a build that is already finished, with `--dry-run` you only see what would be published.
+Add `--windows` if there is also a finished build for Windows, then the installer is part of the release.
 
 ### Saved answers
 
@@ -124,6 +150,7 @@ Every script explains itself with `--help`.
 | `check-adblock.sh` | Checks with a local test page if the finished browser blocks ads |
 | `update-filters.sh` | Gets the current filter list from pagy-blocker, your own rules stay |
 | `package.sh` | Packs the finished browser as `.deb`, `.rpm` and `tar.xz` |
+| `windows-tools.ps1` | Packs the files from Microsoft that `--windows` needs, runs on Windows |
 | `install.sh` | Installs the package for your user, with a menu entry, same as `--install` |
 | `release.sh` | Packs the finished browser and uploads it as a GitHub release |
 

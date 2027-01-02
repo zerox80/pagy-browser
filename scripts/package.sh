@@ -5,6 +5,8 @@
 #   scripts/package.sh [release|fast]             all three
 #   scripts/package.sh [release|fast] --only-tar  only the tar.xz, that is quicker
 #
+# --windows takes the installer from a build for Windows instead.
+#
 # --build=2 is for packing the same Chromium version again with other patches,
 # otherwise the .deb and the .rpm do not count as an update. release.sh sets it.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
@@ -12,6 +14,7 @@ only_tar=0 build=1
 for arg in "$@"; do
   case "$arg" in
     --only-tar) only_tar=1 ;;
+    --windows) export MAVI_WINDOWS=1 ;;
     --build=*) build="${arg#*=}" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export MAVI_PROFILE="$arg" ;;
@@ -19,6 +22,14 @@ for arg in "$@"; do
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need tar xz sha256sum
+if [[ "$WINDOWS" -eq 1 ]]; then
+  [[ -f "$OUT_DIR/mini_installer.exe" ]] || die "Nothing built yet for Windows, run scripts/build.sh --windows first."
+  setup="$WORK_DIR/mavi-browser-pc-$(cat "$OUT_DIR/.mavi-version")-windows-x64-setup.exe"
+  cp "$OUT_DIR/mini_installer.exe" "$setup"
+  (cd "$WORK_DIR" && sha256sum "$(basename "$setup")" > "$setup.sha256")
+  log "Done: $setup, $(du -h "$setup" | cut -f1)"
+  exit 0
+fi
 [[ $only_tar -eq 1 ]] || need python3 readelf
 [[ "$build" =~ ^[1-9][0-9]*$ ]] || die "'$build' is not a number for --build."
 [[ -x "$OUT_DIR/chrome" ]] || die "Nothing built yet for profile '$PROFILE', run scripts/build.sh first."

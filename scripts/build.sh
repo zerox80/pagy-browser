@@ -14,6 +14,8 @@
 #                             installation stay on the host
 #   --no-container            compile on this machine instead, needs all
 #                             Chromium build dependencies installed here
+#   --windows                 build for Windows, the result is an installer, see
+#                             the README for what this needs
 #   --reset                   forget all saved answers first, the build stays
 #
 # MAVI_JOBS=8 scripts/build.sh limits the number of parallel jobs.
@@ -25,21 +27,35 @@ for arg in "$@"; do
     --github | --github=*) github="$arg" ;;
     --container) container=1 ;;
     --no-container) container=0 ;;
+    --windows) export MAVI_WINDOWS=1 ;;
     --reset) reset="$arg" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export MAVI_PROFILE="$arg" ;;
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+[[ "$WINDOWS" -eq 0 || -z "$install$github" ]] ||
+  die "--windows does not work together with --install or --github."
 
 build_browser() {
   need_source
   use_depot_tools
   "$ROOT_DIR/scripts/apply-patches.sh"
+  if [[ "$WINDOWS" -eq 1 ]]; then
+    use_windows_zip
+    [[ -f "$SRC_DIR/build/win_toolchain.json" ]] ||
+      die "The source is only for Linux so far, run scripts/fetch-source.sh $(source_version) again."
+    # Brings the folder back after a restart, otherwise it has nothing to do.
+    (cd "$SRC_DIR" && python3 build/vs_toolchain.py update --force)
+  fi
   generate_build_files
   log "Compiling, this takes hours the first time"
-  compile chrome chrome_sandbox
-  log "Done. Start it with: scripts/run.sh $PROFILE"
+  if [[ "$WINDOWS" -eq 1 ]]; then
+    compile mini_installer
+  else
+    compile chrome chrome_sandbox
+    log "Done. Start it with: scripts/run.sh $PROFILE"
+  fi
 }
 
 # Inside the container only patching, configuring and compiling happen.
@@ -71,6 +87,10 @@ if [[ $container -eq 1 ]]; then
     bash "$ROOT_DIR/scripts/build.sh" "$PROFILE"
 else
   build_browser
+fi
+if [[ "$WINDOWS" -eq 1 ]]; then
+  "$ROOT_DIR/scripts/package.sh" "$PROFILE" --windows
+  exit 0
 fi
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" "$PROFILE" --yes
 

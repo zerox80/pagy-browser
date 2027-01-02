@@ -15,6 +15,8 @@
 #                             release and installation stay on the host
 #   --no-container            do it all on this machine instead, needs all
 #                             Chromium build dependencies installed here
+#   --windows                 build for Windows, the result is an installer, see
+#                             the README for what this needs
 #   --reset                   forget all saved answers first, the build stays
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" container=1
@@ -24,6 +26,7 @@ for arg in "$@"; do
     --github | --github=*) github="$arg" ;;
     --container) container=1 ;;
     --no-container) container=0 ;;
+    --windows) export MAVI_WINDOWS=1 ;;
     --reset) reset="$arg" ;;
     -*) echo "Unknown option $arg, see --help" >&2; exit 1 ;;
     *) export MAVI_PROFILE="$arg" ;;
@@ -31,6 +34,8 @@ for arg in "$@"; do
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ -z "$reset" ]] || forget_answers
+[[ "$WINDOWS" -eq 0 || -z "$install$github" ]] ||
+  die "--windows does not work together with --install or --github."
 # Ask now and not after hours of downloading and compiling.
 [[ -z "$github" ]] || "$ROOT_DIR/scripts/release.sh" --setup "$github"
 
