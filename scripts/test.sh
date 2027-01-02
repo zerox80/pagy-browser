@@ -7,6 +7,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 export MAVI_PROFILE="${1:-fast}"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need_source
+if [[ -z "${MAVI_LIMITED:-}" ]]; then
+  plan_jobs
+  run_limited "$ROOT_DIR/scripts/test.sh" "$PROFILE"
+  exit 0
+fi
 use_depot_tools
 
 "$ROOT_DIR/scripts/apply-patches.sh"

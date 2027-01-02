@@ -18,10 +18,9 @@
 #                             the README for what this needs
 #   --reset                   forget all saved answers first, the build stays
 #
-# Without MAVI_JOBS the number of parallel compile jobs is picked from the CPU
-# threads and the RAM: each job may use at most 2 GB and all jobs together at
-# most 70 % of the RAM, the other 30 % stay free for the linker and the system.
-# MAVI_JOBS=6 sets the number yourself.
+# The build never takes more than 70 % of the RAM, MAVI_RAM_PERCENT=50 changes
+# that. It runs as many compile jobs as there are CPU threads, fewer if there is
+# less than 1 GB for each of them. MAVI_JOBS=6 sets the number yourself.
 source "$(dirname "${BASH_SOURCE[0]}")/help.sh"
 github="" install="" reset="" container=1
 for arg in "$@"; do
@@ -61,8 +60,9 @@ build_browser() {
   fi
 }
 
-# Inside the container only patching, configuring and compiling happen.
-if [[ -n "${MAVI_IN_CONTAINER:-}" ]]; then
+# Inside the container or the RAM limit only patching, configuring and compiling
+# happen.
+if [[ -n "${MAVI_IN_CONTAINER:-}${MAVI_LIMITED:-}" ]]; then
   build_browser
   exit 0
 fi
@@ -76,31 +76,17 @@ use_depot_tools
 # Asking for it directly replaces an old no.
 [[ -z "$install" ]] || rm -f "${INSTALL_ANSWER:?}"
 
-ram_kb=$(awk '/^MemTotal/ {print $2}' /proc/meminfo)
-ram_gb=$(( ram_kb / 1024 / 1024 ))
-if [[ -z "${MAVI_JOBS:-}" ]]; then
-  cpus=$(nproc)
-  # Up to 70 % of the RAM for the jobs, 2 GB each, never more jobs than CPU threads.
-  jobs=$(( (ram_kb * 70 / 100) / (2 * 1024 * 1024) ))
-  [[ $jobs -ge 1 ]] || jobs=1
-  [[ $jobs -le $cpus ]] || jobs=$cpus
-  MAVI_JOBS=$jobs
-  log "Using $MAVI_JOBS parallel compile jobs ($cpus CPU threads, $ram_gb GB RAM)"
-fi
-export MAVI_JOBS
-if [[ $ram_gb -lt 15 ]]; then
-  warn "Only $ram_gb GB of memory. Lower MAVI_JOBS if the build gets killed."
-fi
-
+plan_jobs
 if [[ $container -eq 1 ]]; then
   need podman
   container_version="$(source_version)"
   build_container_image "$container_version"
   log "Building in a Podman container (profile: $PROFILE)"
+  limit_container
   container_run "$(container_image_name "$container_version")" \
     bash "$ROOT_DIR/scripts/build.sh" "$PROFILE"
 else
-  build_browser
+  run_limited "$ROOT_DIR/scripts/build.sh" "$PROFILE"
 fi
 if [[ "$WINDOWS" -eq 1 ]]; then
   "$ROOT_DIR/scripts/package.sh" "$PROFILE" --windows

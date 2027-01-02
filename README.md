@@ -168,9 +168,13 @@ You can change some things with variables:
 | `MAVI_WORK_DIR` | Folder for the source and the build, default is `build/` |
 | `MAVI_CHANNEL` | `stable`, `beta` or `dev` |
 | `MAVI_VERSION` | A fixed version instead of the newest one |
-| `MAVI_JOBS` | Number of parallel jobs (default: at most 2 GB per job and 70 % of the RAM, limited by the CPU threads) |
+| `MAVI_RAM_PERCENT` | How much of the RAM the build may take at most, default is `70` |
+| `MAVI_JOBS` | Number of parallel jobs, default is as many as CPU threads, fewer if there is less than 1 GB for each of them |
 | `MAVI_CCACHE` | `1` forces ccache, `0` turns it off |
 | `MAVI_CONTAINER_BASE` | Base image for `--container`, default is Ubuntu 26.04 |
+
+The build never takes more than 70 % of the RAM, the kernel makes sure of that.
+If this is not enough for all jobs, it goes on with half of them and keeps what is already compiled.
 
 On my Ryzen 5 5600 with 32 GB RAM the first build with `fast` took around three hours.
 

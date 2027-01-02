@@ -255,6 +255,58 @@ want_ccache() {
   fi
 }
 
+# ---- RAM limit ------------------------------------------------------------
+# The kernel makes sure that the build stays below this part of the RAM, the rest
+# is for the system. Swap in zram is RAM too, so the build may not use that.
+RAM_PERCENT="${MAVI_RAM_PERCENT:-70}"
+[[ "$RAM_PERCENT" =~ ^[1-9][0-9]?$ ]] || die "MAVI_RAM_PERCENT has to be a number from 1 to 99."
+CONTAINER_LIMITS=()
+
+zram_swap() { grep -q '^/dev/zram' /proc/swaps 2>/dev/null; }
+
+# Sets RAM_MB and MAVI_JOBS. More jobs than CPU threads would not be faster.
+plan_jobs() {
+  local cpus
+  RAM_MB=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) * RAM_PERCENT / 100 / 1024 ))
+  if [[ -z "${MAVI_JOBS:-}" ]]; then
+    MAVI_JOBS=$(( RAM_MB / 1024 ))
+    cpus=$(nproc)
+    [[ $MAVI_JOBS -ge 1 ]] || MAVI_JOBS=1
+    [[ $MAVI_JOBS -le $cpus ]] || MAVI_JOBS=$cpus
+  fi
+  export MAVI_JOBS
+  log "Using $MAVI_JOBS parallel compile jobs and at most $RAM_MB MB of RAM ($RAM_PERCENT %)"
+}
+
+# For the next container_run.
+limit_container() {
+  if [[ "$(podman info --format '{{.Host.CgroupControllers}}' 2>/dev/null)" != *memory* ]]; then
+    warn "Podman cannot limit the RAM on this machine. Lower MAVI_JOBS if it gets full."
+    return 0
+  fi
+  CONTAINER_LIMITS=(--memory="${RAM_MB}m")
+  ! zram_swap || CONTAINER_LIMITS+=(--memory-swap="${RAM_MB}m")
+}
+
+# The same without a container, systemd sets the limit there.
+run_limited() {  # <command...>
+  local scope=(systemd-run --user --scope --quiet -p "MemoryMax=${RAM_MB}M" -p OOMPolicy=continue)
+  ! zram_swap || scope+=(-p MemorySwapMax=0)
+  # shellcheck disable=SC2016  # this is for the shell inside
+  if ! "${scope[@]}" bash -c \
+    'grep -q "^[0-9]" "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"' 2>/dev/null; then
+    warn "systemd cannot limit the RAM on this machine. Lower MAVI_JOBS if it gets full."
+    scope=()
+  fi
+  MAVI_LIMITED=1 "${scope[@]}" "$@"
+}
+
+# How many processes the kernel has stopped so far because the RAM was full.
+oom_kills() {
+  awk '/^oom_kill / {print $2}' \
+    "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.events" 2>/dev/null || echo 0
+}
+
 # ---- Build container ------------------------------------------------------
 # The heavy part runs in a rootless Podman container by default, --no-container
 # in build.sh/all.sh/fetch-source.sh keeps it on the host. The image is built
@@ -311,13 +363,13 @@ container_run() {  # <image> <command...>
   esac
   mkdir -p "$WORK_DIR"
   local var
-  for var in MAVI_JOBS MAVI_CCACHE MAVI_PROFILE MAVI_VERSION MAVI_CHANNEL \
+  for var in MAVI_JOBS MAVI_RAM_PERCENT MAVI_CCACHE MAVI_PROFILE MAVI_VERSION MAVI_CHANNEL \
     MAVI_WORK_DIR MAVI_WINDOWS CCACHE_DIR CCACHE_MAXSIZE CCACHE_SLOPPINESS CCACHE_BASEDIR; do
     [[ -z "${!var+x}" ]] || env+=(-e "$var")
   done
   nice -n 10 podman run --rm -i "${tty[@]}" --init --pids-limit=-1 \
     --security-opt label=disable -e MAVI_IN_CONTAINER=1 "${env[@]}" \
-    "${devices[@]}" "${mounts[@]}" -w "$ROOT_DIR" "$image" "$@"
+    "${CONTAINER_LIMITS[@]}" "${devices[@]}" "${mounts[@]}" -w "$ROOT_DIR" "$image" "$@"
 }
 
 # The Chromium version of the source tree.
@@ -361,11 +413,18 @@ generate_build_files() {
   (cd "$SRC_DIR" && gn gen "$OUT_DIR")
 }
 
-# Compiles the given targets. MAVI_JOBS limits the number of parallel jobs.
+# Compiles the given targets. If the RAM is not enough, it goes on with half of the
+# jobs. What is already compiled stays.
 compile() {
-  local jobs=()
-  [[ -z "${MAVI_JOBS:-}" ]] || jobs=(-j "$MAVI_JOBS")
-  (cd "$SRC_DIR" && autoninja -C "$OUT_DIR" "${jobs[@]}" "$@")
+  local before
+  while before="$(oom_kills)"
+    ! (cd "$SRC_DIR" && autoninja -C "$OUT_DIR" -j "$MAVI_JOBS" "$@"); do
+    [[ "$(oom_kills)" -gt "$before" ]] || return 1
+    [[ "$MAVI_JOBS" -gt 1 ]] ||
+      die "$RAM_PERCENT % of the RAM are not enough for the build, allow more with MAVI_RAM_PERCENT."
+    MAVI_JOBS=$(( MAVI_JOBS / 2 ))
+    warn "The RAM was full, going on with $MAVI_JOBS parallel compile jobs."
+  done
 }
 
 use_depot_tools() {
