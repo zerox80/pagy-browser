@@ -187,8 +187,11 @@ If there is a newer release, it downloads and checks the signed manifest and the
 Only the user-local installation from `scripts/install.sh` updates itself; system packages in `/opt` are left to the package manager.
 `MAVI_NO_UPDATE=1` turns the check off.
 
-Releases are signed with an Ed25519 key, `release.sh` signs the update manifest with `~/.config/mavi-browser-pc/update-key.pem`.
-The public key is in `scripts/update-key.pub` and gets installed with the browser.
+For Windows the browser starts a hidden PowerShell script once a day when it starts.
+It verifies the signed manifest and the SHA-256 of the installer, waits until the browser is closed and runs the installer silently for the current user.
+
+Releases are signed with an RSA key, `release.sh` signs the update manifest with `~/.config/mavi-browser/update-key.pem`.
+The Linux public key is in `scripts/update-key.pub`, the Windows key in `src/components/mavi_updater/mavi-update-key.xml`, both get installed with the browser.
 Keep a copy of the private key outside this machine, without it you cannot publish updates for existing installations.
 
 ## The ad blocker

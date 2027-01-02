@@ -67,8 +67,8 @@ fetch "$base/$manifest_name" "$tmp/manifest" || stop "could not download $manife
 fetch "$base/$manifest_name.sig" "$tmp/manifest.sig" || stop "could not download $manifest_name.sig"
 
 command -v openssl >/dev/null 2>&1 || stop "openssl is missing"
-openssl pkeyutl -verify -pubin -inkey "$app/mavi-update.pub" -rawin \
-  -in "$tmp/manifest" -sigfile "$tmp/manifest.sig" >/dev/null 2>&1 ||
+openssl dgst -sha256 -verify "$app/mavi-update.pub" \
+  -signature "$tmp/manifest.sig" "$tmp/manifest" >/dev/null 2>&1 ||
   stop "manifest signature does not match"
 
 field() { field_file "$1" "$tmp/manifest"; }

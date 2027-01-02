@@ -1,0 +1,74 @@
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -104,6 +104,7 @@
+ #include "components/language/core/browser/language_usage_metrics.h"
+ #include "components/language/core/browser/pref_names.h"
+ #include "components/language/core/common/language_util.h"
++#include "components/mavi_updater/updater.h"
+ #include "components/metrics/content/subprocess_metrics_provider.h"
+ #include "components/metrics/expired_histogram_util.h"
+ #include "components/metrics/metrics_service.h"
+@@ -1765,6 +1766,8 @@
+ 
+   browser_process_->browser_policy_connector()->OnBrowserStarted();
+ 
++  mavi_updater::MaybeStartUpdateCheck();
++
+ #if BUILDFLAG(ENABLE_PROCESS_SINGLETON)
+   // Allow ProcessSingleton to process messages.
+   // This is done here instead of just relying on the main message loop's start
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2711,6 +2711,7 @@
+     "//components/lens:buildflags",
+     "//components/lens:enterprise_policy",
+     "//components/manta",
++    "//components/mavi_updater",
+     "//components/metrics/debug:resources",
+     "//components/metrics/private_metrics",
+     "//components/mirroring/service:mirroring_service",
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -143,6 +143,14 @@
+       "$target_gen_dir/mini_installer/packed_files_uncompressed.rc"
+ }
+ 
++copy("mavi_updater_files") {
++  sources = [
++    "//components/mavi_updater/mavi-browser-update.ps1",
++    "//components/mavi_updater/mavi-update-key.xml",
++  ]
++  outputs = [ "$root_out_dir/{{source_file_part}}" ]
++}
++
+ action("mini_installer_archive") {
+   script = "//chrome/tools/build/win/create_installer_archive.py"
+ 
+@@ -154,6 +162,8 @@
+     "$root_out_dir/chrome.exe",
+     "$root_out_dir/locales/en-US.pak",
+     "$root_out_dir/setup.exe",
++    "$root_out_dir/mavi-browser-update.ps1",
++    "$root_out_dir/mavi-update-key.xml",
+     "//chrome/tools/build/win/makecab.py",
+     release_file,
+   ]
+@@ -190,6 +200,7 @@
+ 
+   deps = [
+     ":chrome_runtime_deps",
++    ":mavi_updater_files",
+     ":setup_runtime_deps",
+     "//chrome",
+     "//chrome:chrome_dll",
+--- a/chrome/installer/mini_installer/chrome.release
++++ b/chrome/installer/mini_installer/chrome.release
+@@ -31,6 +31,8 @@
+ libEGL.dll: %(VersionDir)s\
+ libGLESv2.dll: %(VersionDir)s\
+ libLiteRtWebGpuAccelerator.dll: %(VersionDir)s\
++mavi-browser-update.ps1: %(ChromeDir)s\
++mavi-update-key.xml: %(ChromeDir)s\
+ notification_helper.exe: %(VersionDir)s\
+ optimization_guide_internal.dll: %(VersionDir)s\
+ resources.pak: %(VersionDir)s\

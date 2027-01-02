@@ -41,7 +41,7 @@ INSTALL_ANSWER="$WORK_DIR/install-answer"
 
 # Where our own sources end up inside the checkout.
 COMPONENT_PATH="components/pagy_adblock"
-COMPONENT_PATHS=("$COMPONENT_PATH" "components/mavi_extensions")
+COMPONENT_PATHS=("$COMPONENT_PATH" "components/mavi_extensions" "components/mavi_updater")
 
 # The Chromium build tools have their own usage reporting. It is meant for
 # Google employees only, but switch it off anyway.

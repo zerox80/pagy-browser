@@ -31,7 +31,7 @@ for arg in "$@"; do
   esac
 done
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-UPDATE_KEY="${MAVI_UPDATE_KEY:-$HOME/.config/mavi-browser-pc/update-key.pem}"
+UPDATE_KEY="${MAVI_UPDATE_KEY:-$HOME/.config/mavi-browser/update-key.pem}"
 [[ $reset -eq 0 ]] || forget_answers
 if [[ $dry_run -eq 0 && $named -eq 0 ]] && said_no "$GITHUB_ANSWER"; then
   warn "You said no to GitHub before, so nothing gets uploaded. Use --reset to change that."
@@ -126,16 +126,29 @@ archive="$WORK_DIR/mavi-browser-pc-$version-linux-$(uname -m).tar.xz"
 deb="$(ls "$WORK_DIR/mavi-browser-pc_$version-${count}_"*.deb)"
 rpm="$(ls "$WORK_DIR/mavi-browser-pc-$version-$count."*.rpm)"
 files=("$archive" "$archive.sha256" "$deb" "$rpm") systems="Linux ($(uname -m))"
+[[ -f "$UPDATE_KEY" ]] ||
+  die "The update signing key is missing: $UPDATE_KEY
+       Create one with openssl and keep a copy, existing installs check updates with its public key."
 if [[ $windows -eq 1 ]]; then
   MAVI_WINDOWS=1 "$ROOT_DIR/scripts/package.sh" "$PROFILE"
   setup="$WORK_DIR/mavi-browser-pc-$version-windows-x64-setup.exe"
   [[ -f "$setup" ]] || die "The build for Windows is not version $version, run scripts/build.sh --windows again."
   files+=("$setup") systems+=" and Windows (x64)"
+  win_manifest="$WORK_DIR/mavi-browser-pc-windows-x64.json"
+  win_manifest_sig="$win_manifest.sig"
+  setup_sha="$(cut -d' ' -f1 "$setup.sha256")"
+  {
+    echo "TAG=$tag"
+    echo "VERSION=$version"
+    echo "BUILD=$count"
+    echo "ASSET=$(basename "$setup")"
+    echo "SHA=$setup_sha"
+  } > "$win_manifest"
+  rm -f "$win_manifest_sig"
+  openssl dgst -sha256 -sign "$UPDATE_KEY" -out "$win_manifest_sig" "$win_manifest"
+  files+=("$win_manifest" "$win_manifest_sig")
 fi
 
-[[ -f "$UPDATE_KEY" ]] ||
-  die "The update signing key is missing: $UPDATE_KEY
-       Create one with openssl and keep a copy, existing installs check updates with its public key."
 manifest="$WORK_DIR/mavi-browser-pc-linux-$(uname -m).json"
 manifest_sig="$manifest.sig"
 archive_sha="$(cut -d' ' -f1 "$archive.sha256")"
@@ -147,7 +160,7 @@ archive_sha="$(cut -d' ' -f1 "$archive.sha256")"
   echo "SHA=$archive_sha"
 } > "$manifest"
 rm -f "$manifest_sig"
-openssl pkeyutl -sign -inkey "$UPDATE_KEY" -rawin -in "$manifest" -out "$manifest_sig"
+openssl dgst -sha256 -sign "$UPDATE_KEY" -out "$manifest_sig" "$manifest"
 files+=("$manifest" "$manifest_sig")
 
 notes="$(mktemp)"
