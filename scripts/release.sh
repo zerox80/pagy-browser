@@ -105,6 +105,11 @@ tags="" target=()
 if [[ -n "$repo" ]]; then
   tags="$(gh release list --repo "$repo" --limit 1000 --json tagName -q '.[].tagName')" ||
     die "Could not read the releases of $repo."
+  # Deleted releases must not make an old build number available again. Git tags
+  # stay behind even when their release is deleted, so count those as well.
+  git_tags="$(gh api --paginate "repos/$repo/git/refs/tags?per_page=100"     --jq '.[].ref | sub("^refs/tags/"; "")')" ||
+    die "Could not read the tags of $repo."
+  tags+=$'\n'"$git_tags"
 fi
 # Let the release point to the commit it was built from.
 if [[ $in_git -eq 1 && -n "$(git -C "$ROOT_DIR" branch -r --contains HEAD 2>/dev/null)" ]]; then
@@ -114,11 +119,24 @@ fi
 need_source
 version="$(source_version)"
 # The same Chromium version again, for example with new patches: -2, -3 ...
-tag="v$version" count=1
-while grep -qxF -- "$tag" <<<"$tags"; do
-  count=$((count + 1))
-  tag="v$version-$count"
-done
+# Always take the highest existing build plus one, also across deleted releases.
+count=1
+while IFS= read -r existing; do
+  case "$existing" in
+    "v$version") build=1 ;;
+    "v$version"-*)
+      suffix="${existing#"v$version"-}"
+      [[ "$suffix" =~ ^[0-9]+$ ]] || continue
+      build=$((10#$suffix))
+      ;;
+    *) continue ;;
+  esac
+  if (( build >= count )); then
+    count=$((build + 1))
+  fi
+done <<< "$tags"
+tag="v$version"
+[[ $count -eq 1 ]] || tag="v$version-$count"
 title="mavi-browser ${tag#v}"
 
 # The Linux packages, also when this build was for Windows.
